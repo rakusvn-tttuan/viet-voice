@@ -1,0 +1,194 @@
+# viet-voice - container CPU. Chạy từ thư mục containers/ (hoặc -f containers/compose.yaml):
+#   docker compose --profile lite    up -d --build     # gateway + tts-nghitts (+wyoming-zip) + stt-onnx
+#   docker compose --profile quality up -d --build     # + tts-vieneu + stt-torch
+#   docker compose --profile full    up -d --build     # + tts-vietvoice, tts-viettts, tts-kani, stt-wyoming (+wyoming-gip)
+# Cổng host (bind 127.0.0.1) đổi bằng VV_PORT_<TÊN>, ví dụ VV_PORT_GATEWAY=9700.
+name: viet-voice
+
+x-worker: &worker
+  restart: unless-stopped
+  environment:
+    OMP_NUM_THREADS: ${VV_THREADS:-8}
+    THREADS: ${VV_THREADS:-8}
+    STT_THREADS: ${VV_THREADS:-8}
+    NT: ${VV_THREADS:-8}
+
+x-build-args: &build-args
+  BAKE_MODELS: ${BAKE_MODELS:-0}
+
+services:
+  gateway:
+    profiles: [lite, quality, full]
+    image: viet-voice/gateway:cpu
+    build: { context: .., dockerfile: containers/gateway.Dockerfile }
+    restart: unless-stopped
+    ports: ["127.0.0.1:${VV_PORT_GATEWAY:-8700}:8700"]
+    environment:
+      VV_ENGINES_FILE: /srv/vv/engines.yaml
+      VV_ENGINES: /srv/vv/engines.yaml
+      VV_COMMERCIAL: ${VV_COMMERCIAL:-0}
+    volumes:
+      - ./engines.compose.yaml:/srv/vv/engines.yaml:ro
+      - gw-voices:/srv/vv/voices
+      - gw-cache:/srv/vv/.cache
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8700/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 40s
+
+  # ---- lite -------------------------------------------------------------
+  wyoming-zip:     # image upstream: zipformer (STT) + NghiTTS (TTS); model tải vào volume ở lần chạy đầu
+    profiles: [lite, quality, full]
+    image: ghcr.io/luuquangvu/wyoming-vietnamese@sha256:10b1e133afa882e4b23091a376284dfe864018a2afcfb04400e1ba05b670a2de
+    restart: unless-stopped
+    environment:
+      WYOMING_PORT: 10300
+      STT_ENGINE: zipformer
+      TTS_ENGINE: nghitts
+      TTS_VOICE: "ngoc-huyen-moi, duy-onyx-moi, thanh-phuong-viettel"
+      LOG_LEVEL: info
+      TTS_CACHE_ENABLED: "false"
+    volumes: [wy-zip-cache:/app/.cache, wy-zip-models:/app/models]
+    # healthcheck lấy từ image upstream (start_period 10 phút để tải model)
+
+  tts-nghitts:
+    <<: *worker
+    profiles: [lite, quality, full]
+    image: viet-voice/tts-nghitts:cpu
+    build: { context: .., dockerfile: containers/tts-nghitts/Dockerfile }
+    depends_on: { wyoming-zip: { condition: service_healthy } }
+    ports: ["127.0.0.1:${VV_PORT_NGHITTS:-8604}:8604"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8604/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 20s
+
+  stt-onnx:
+    <<: *worker
+    profiles: [lite, quality, full]
+    image: viet-voice/stt-onnx:cpu
+    build: { context: .., dockerfile: containers/stt-onnx/Dockerfile, args: *build-args }
+    ports: ["127.0.0.1:${VV_PORT_STT_ONNX:-8611}:8611"]
+    volumes: [models:/models]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8611/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 20s
+
+  # ---- quality ----------------------------------------------------------
+  tts-vieneu:
+    <<: *worker
+    profiles: [quality, full]
+    image: viet-voice/tts-vieneu:cpu
+    build: { context: .., dockerfile: containers/tts-vieneu/Dockerfile, args: *build-args }
+    ports: ["127.0.0.1:${VV_PORT_VIENEU:-8601}:8601"]
+    volumes: [models:/models]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8601/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 300s   # lần đầu tải ~0,8 GB model
+
+  stt-torch:
+    <<: *worker
+    profiles: [quality, full]
+    image: viet-voice/stt-torch:cpu
+    build: { context: .., dockerfile: containers/stt-torch/Dockerfile, args: *build-args }
+    ports: ["127.0.0.1:${VV_PORT_STT_TORCH:-8612}:8612"]
+    volumes: [models:/models]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8612/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 30s   # model nạp lười ở request đầu của từng engine
+
+  # ---- full -------------------------------------------------------------
+  tts-vietvoice:
+    <<: *worker
+    profiles: [full]
+    image: viet-voice/tts-vietvoice:cpu
+    build: { context: .., dockerfile: containers/tts-vietvoice/Dockerfile, args: *build-args }
+    ports: ["127.0.0.1:${VV_PORT_VIETVOICE:-8602}:8602"]
+    volumes: [models:/models]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8602/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 300s   # lần đầu tải 1,4 GB model
+
+  tts-viettts:
+    <<: *worker
+    profiles: [full]
+    image: viet-voice/tts-viettts:cpu
+    build: { context: .., dockerfile: containers/tts-viettts/Dockerfile, args: *build-args }
+    ports: ["127.0.0.1:${VV_PORT_VIETTTS:-8603}:8603"]
+    volumes: [models:/models]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8603/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 420s   # lần đầu tải 2,2 GB model (CC-BY-NC)
+
+  tts-kani:
+    <<: *worker
+    profiles: [full]
+    image: viet-voice/tts-kani:cpu
+    build: { context: .., dockerfile: containers/tts-kani/Dockerfile, args: *build-args }
+    ports: ["127.0.0.1:${VV_PORT_KANI:-8605}:8605"]
+    volumes: [models:/models]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8605/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 300s
+
+  wyoming-gip:     # image upstream: gipformer (STT) + ZeroTTS (TTS, không dùng) - chỉ để có STT wyoming-gipformer
+    profiles: [full]
+    image: ghcr.io/luuquangvu/wyoming-vietnamese@sha256:10b1e133afa882e4b23091a376284dfe864018a2afcfb04400e1ba05b670a2de
+    restart: unless-stopped
+    environment:
+      WYOMING_PORT: 10300
+      STT_ENGINE: gipformer
+      TTS_ENGINE: zerotts
+      TTS_VOICE: "maichi, baotrang, giahuy"
+      ZEROTTS_QUALITY: low
+      LOG_LEVEL: info
+      TTS_CACHE_ENABLED: "false"
+    volumes: [wy-gip-cache:/app/.cache, wy-gip-models:/app/models]
+
+  stt-wyoming:
+    <<: *worker
+    profiles: [full]
+    image: viet-voice/stt-wyoming:cpu
+    build: { context: .., dockerfile: containers/stt-wyoming/Dockerfile }
+    depends_on:
+      wyoming-zip: { condition: service_healthy }
+      wyoming-gip: { condition: service_healthy }
+    ports: ["127.0.0.1:${VV_PORT_STT_WYOMING:-8613}:8613"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8613/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  models:          # HF_HOME / cache model của mọi worker Python (/models)
+  wy-zip-cache:
+  wy-zip-models:
+  wy-gip-cache:
+  wy-gip-models:
+  gw-voices:       # giọng clone của gateway
+  gw-cache:        # cache TTS + silero VAD

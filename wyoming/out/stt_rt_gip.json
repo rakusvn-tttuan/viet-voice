@@ -1,0 +1,35 @@
+{
+ "model": "g-group-ai-lab/gipformer1.5-68M-rnnt",
+ "wer": 0.23529411764705882,
+ "rtf": 0.3528911183482546,
+ "audio_s": 12.359749999999998,
+ "rows": [
+  {
+   "file": "a_s1.wav",
+   "dur": 3.55,
+   "proc_s": 1.413,
+   "rtf": 0.398,
+   "wer": 0.071,
+   "ref": "Chào bạn, Claude đã hoàn thành công việc. Mời bạn kiểm tra kết quả.",
+   "hyp": "chào bạn loan đã hoàn thành công việc mời bạn kiểm tra kết quả"
+  },
+  {
+   "file": "a_s2.wav",
+   "dur": 4.58,
+   "proc_s": 1.466,
+   "rtf": 0.32,
+   "wer": 0.389,
+   "ref": "Hôm nay chỉ số VN-Index tăng 12,5 điểm, thanh khoản đạt hơn 20 nghìn tỷ đồng.",
+   "hyp": "hôm nay chỉ số vietnam index tăng mười hai phẩy năm điểm thanh khoản đạt hơn hai mươi nghìn tỷ đồng"
+  },
+  {
+   "file": "a_s3.wav",
+   "dur": 4.22,
+   "proc_s": 1.483,
+   "rtf": 0.351,
+   "wer": 0.211,
+   "ref": "Tôi vừa chạy xong bản build, có ba test bị lỗi trong module thanh toán, bạn xem giúp nhé.",
+   "hyp": "tôi vừa chạy xong bản bill có bat bị lỗi trong moio thanh toán bạn xem giúp nhé"
+  }
+ ]
+}

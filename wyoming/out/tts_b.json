@@ -1,0 +1,29 @@
+{
+ "voice": "Mai Chi",
+ "rows": [
+  {
+   "file": "b_s1.wav",
+   "rate": 48000,
+   "dur": 3.52,
+   "total_s": 28.099,
+   "first_audio_s": 1.369,
+   "rtf": 7.983
+  },
+  {
+   "file": "b_s2.wav",
+   "rate": 48000,
+   "dur": 5.04,
+   "total_s": 63.17,
+   "first_audio_s": 3.408,
+   "rtf": 12.534
+  },
+  {
+   "file": "b_s3.wav",
+   "rate": 48000,
+   "dur": 4.48,
+   "total_s": 42.074,
+   "first_audio_s": 2.019,
+   "rtf": 9.391
+  }
+ ]
+}

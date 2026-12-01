@@ -1,0 +1,15 @@
+{
+ "engine": "gipformer",
+ "threads": 8,
+ "load_s": 13.31,
+ "rtf": 0.2145,
+ "wer": 4.14,
+ "cer": 2.23,
+ "n": 15,
+ "audio_s": 153.0,
+ "proc_s": 32.8,
+ "ram_peak_mb": 600,
+ "ram_delta_mb": 567,
+ "sys_cpu_pct_avg": 96,
+ "mem_used_pct": 84.6
+}

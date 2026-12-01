@@ -1,0 +1,35 @@
+{
+ "model": "hynt/Zipformer-30M-RNNT-6000h",
+ "wer": 0.23529411764705882,
+ "rtf": 0.33165567264939805,
+ "audio_s": 12.359749999999998,
+ "rows": [
+  {
+   "file": "a_s1.wav",
+   "dur": 3.55,
+   "proc_s": 0.985,
+   "rtf": 0.277,
+   "wer": 0.071,
+   "ref": "Chào bạn, Claude đã hoàn thành công việc. Mời bạn kiểm tra kết quả.",
+   "hyp": "chào bạn lon đã hoàn thành công việc mời bạn kiểm tra kết quả"
+  },
+  {
+   "file": "a_s2.wav",
+   "dur": 4.58,
+   "proc_s": 1.713,
+   "rtf": 0.374,
+   "wer": 0.444,
+   "ref": "Hôm nay chỉ số VN-Index tăng 12,5 điểm, thanh khoản đạt hơn 20 nghìn tỷ đồng.",
+   "hyp": "hôm nay chỉ số việt nam index tăng mười hai phẩy năm điểm thanh khoản đạt hơn hai mươi nghìn tỷ đồng"
+  },
+  {
+   "file": "a_s3.wav",
+   "dur": 4.22,
+   "proc_s": 1.401,
+   "rtf": 0.332,
+   "wer": 0.158,
+   "ref": "Tôi vừa chạy xong bản build, có ba test bị lỗi trong module thanh toán, bạn xem giúp nhé.",
+   "hyp": "tôi vừa chạy xong bản bill có ba ted bị lỗi trong muôn thanh toán bạn xem giúp nhé"
+  }
+ ]
+}

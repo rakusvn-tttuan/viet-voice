@@ -1,0 +1,32 @@
+[project]
+name = "viet-voice-gateway"
+version = "0.1.0"
+description = "OpenAI-compatible gateway for Vietnamese TTS/STT engines (CPU)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "httpx>=0.27",
+  "pyyaml>=6",
+  "numpy>=1.26",
+  "soxr>=0.5",
+  "onnxruntime>=1.18",
+  "python-multipart>=0.0.9",
+  "psutil>=5.9",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "respx>=0.21"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["tests"]
+testpaths = ["tests"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

@@ -1,0 +1,49 @@
+# upstream clones (recreate with ./setup-upstream.sh)
+**/repo/
+stt/gipformer/
+stt/viet-asr/
+stt/PhoASR/
+# environments, caches, models
+**/.venv/
+**/venv*/
+.uv-cache/
+.hf-cache/
+.torch-cache/
+.pip-cache/
+__pycache__/
+*.pyc
+wyoming/data/
+wyoming/rt/
+*.onnx
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+# generated audio and logs (re-run the demo scripts)
+*.wav
+*.mp3
+*.flac
+stt-testset/raw/
+hub/logs/
+*.log
+# vendored site-packages / build output
+**/linux-site/
+**/site-packages/
+**/node_modules/
+*.exe
+*.dll
+stt/.ffmpeg/
+**/ffbin/
+# company CA exported for docker builds (never commit)
+*.pem
+!containers/no-ca.pem
+.cache/
+.scratch/
+# agent scratch files
+wyoming/patch1.py
+wyoming/patch2.py
+wyoming/probe.py
+wyoming/dump_specs.py
+stt/dbg.py
+containers/local-ca/

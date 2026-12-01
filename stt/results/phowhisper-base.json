@@ -1,0 +1,15 @@
+{
+ "engine": "phowhisper-base",
+ "threads": 8,
+ "load_s": 89.94,
+ "rtf": 0.2315,
+ "wer": 10.22,
+ "cer": 5.89,
+ "n": 15,
+ "audio_s": 153.0,
+ "proc_s": 35.4,
+ "ram_peak_mb": 759,
+ "ram_delta_mb": 726,
+ "sys_cpu_pct_avg": 59,
+ "mem_used_pct": 75.0
+}

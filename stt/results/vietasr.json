@@ -1,0 +1,15 @@
+{
+ "engine": "vietasr",
+ "threads": 8,
+ "load_s": 8.67,
+ "rtf": 0.0,
+ "wer": 100.0,
+ "cer": 100.0,
+ "n": 15,
+ "audio_s": 153.0,
+ "proc_s": 0.0,
+ "ram_peak_mb": 398,
+ "ram_delta_mb": 365,
+ "sys_cpu_pct_avg": 89,
+ "mem_used_pct": 84.1
+}

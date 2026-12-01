@@ -1,0 +1,120 @@
+{
+  "tts": [
+    {
+      "id": "vieneu",
+      "name": "VieNeu-TTS v3 Turbo",
+      "note": "48 kHz, Apache-2.0 · 25 giọng, clone (30–47 s), thẻ cảm xúc · RTF ~1,3 (máy bận)",
+      "url": "http://127.0.0.1:8601/v1/audio/speech",
+      "health": "http://127.0.0.1:8601/health",
+      "start": "tts-vieneu/vieneu/run-server.sh",
+      "samples": "tts-vieneu/vieneu"
+    },
+    {
+      "id": "kani",
+      "name": "kani-tts-370m-vie",
+      "note": "Apache-2.0 · 4 giọng Bắc/Nam · RTF ~8–10, không realtime",
+      "url": "http://127.0.0.1:8605/v1/audio/speech",
+      "health": "http://127.0.0.1:8605/health",
+      "start": "tts-vieneu/kani/run-server.sh",
+      "samples": "tts-vieneu/kani"
+    },
+    {
+      "id": "vietvoice",
+      "name": "VietVoice-TTS",
+      "note": "24 kHz, MIT · 3 miền, phong cách, clone · RTF ~8–19 (NFE 8), không realtime",
+      "url": "http://127.0.0.1:8602/v1/audio/speech",
+      "health": "http://127.0.0.1:8602/health",
+      "start": "tts-vietvoice/vietvoice/run-server.sh",
+      "samples": "tts-vietvoice/vietvoice"
+    },
+    {
+      "id": "viet-tts",
+      "name": "viet-tts (dangvansam)",
+      "note": "22 kHz, model CC BY-NC (cấm thương mại) · Docker · RTF ~6, không realtime",
+      "url": "http://127.0.0.1:8603/v1/audio/speech",
+      "health": "http://127.0.0.1:8603/health",
+      "start": "tts-vietvoice/viet-tts/run-server.sh",
+      "samples": "tts-vietvoice/viet-tts",
+      "stop": "docker stop viettts-8603"
+    },
+    {
+      "id": "nghitts",
+      "name": "NghiTTS (wyoming, sherpa-onnx)",
+      "note": "22 kHz · 3 giọng · RTF ~0,4 — đang làm giọng báo tin",
+      "url": "http://127.0.0.1:8604/v1/audio/speech",
+      "health": "http://127.0.0.1:8604/health",
+      "start": "hub/start-wyoming-tts.sh",
+      "samples": "wyoming/out"
+    }
+  ],
+  "sttServers": {
+    "onnx": {
+      "port": 8611,
+      "python": "stt/venv-onnx/Scripts/python.exe",
+      "engines": "gipformer,gipformer-int8,vietasr"
+    },
+    "torch": {
+      "port": 8612,
+      "python": "stt/venv-torch/Scripts/python.exe",
+      "engines": "phowhisper-tiny,phowhisper-base,phowhisper-small,phoasr,chunkformer"
+    },
+    "wyoming": {
+      "port": 8613,
+      "python": "wyoming/.venv/Scripts/python.exe",
+      "engines": "wyoming-zipformer=10300,wyoming-gipformer=10301",
+      "pre": "docker start wyoming-a wyoming-b"
+    }
+  },
+  "stt": [
+    {
+      "id": "gipformer",
+      "name": "Gipformer 1.5 (68M)",
+      "server": "onnx"
+    },
+    {
+      "id": "gipformer-int8",
+      "name": "Gipformer 1.5 int8",
+      "server": "onnx"
+    },
+    {
+      "id": "vietasr",
+      "name": "viet-asr (dangvansam)",
+      "server": "onnx"
+    },
+    {
+      "id": "phowhisper-tiny",
+      "name": "PhoWhisper tiny (39M)",
+      "server": "torch"
+    },
+    {
+      "id": "phowhisper-base",
+      "name": "PhoWhisper base (74M)",
+      "server": "torch"
+    },
+    {
+      "id": "phowhisper-small",
+      "name": "PhoWhisper small (244M)",
+      "server": "torch"
+    },
+    {
+      "id": "phoasr",
+      "name": "PhoASR whisper-small",
+      "server": "torch"
+    },
+    {
+      "id": "chunkformer",
+      "name": "ChunkFormer (110M)",
+      "server": "torch"
+    },
+    {
+      "id": "wyoming-zipformer",
+      "name": "Zipformer (wyoming)",
+      "server": "wyoming"
+    },
+    {
+      "id": "wyoming-gipformer",
+      "name": "Gipformer (wyoming)",
+      "server": "wyoming"
+    }
+  ]
+}

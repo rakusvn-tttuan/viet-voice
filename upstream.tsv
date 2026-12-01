@@ -1,0 +1,9 @@
+path	url	commit
+tts-vieneu/vieneu/repo	https://github.com/pnnbao97/VieNeu-TTS	2e3532f
+tts-vieneu/kani/repo	https://github.com/pnnbao97/Kani-TTS-Vie	d898cde
+tts-vietvoice/vietvoice/repo	https://github.com/nguyenvulebinh/VietVoice-TTS	d4e8a22
+tts-vietvoice/viet-tts/repo	https://github.com/dangvansam/viet-tts	083acfc
+wyoming/repo	https://github.com/luuquangvu/wyoming-vietnamese	83f325e
+stt/gipformer	https://github.com/ggroup-ai-lab/gipformer	0cac5b1
+stt/viet-asr	https://github.com/dangvansam/viet-asr	e580088
+stt/PhoASR	https://github.com/Qualcomm-AI-research/PhoASR	3360a22

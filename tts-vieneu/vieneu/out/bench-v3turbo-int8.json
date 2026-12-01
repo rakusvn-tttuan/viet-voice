@@ -1,0 +1,38 @@
+{
+ "tag": "v3turbo-int8",
+ "load_s": 53.85360074043274,
+ "sr": 48000,
+ "n_voices": 25,
+ "threads": 16,
+ "runs": [
+  {
+   "name": "warmup-v3turbo-int8",
+   "synth_s": 4.34,
+   "audio_s": 3.44,
+   "rtf": 1.262,
+   "peak": 0.7938939332962036
+  },
+  {
+   "name": "s1-v3turbo-int8",
+   "synth_s": 6.33,
+   "audio_s": 3.2,
+   "rtf": 1.977,
+   "peak": 0.7849769592285156
+  },
+  {
+   "name": "s2-v3turbo-int8",
+   "synth_s": 5.0,
+   "audio_s": 4.56,
+   "rtf": 1.097,
+   "peak": 0.8475685119628906
+  },
+  {
+   "name": "s3-v3turbo-int8",
+   "synth_s": 4.91,
+   "audio_s": 4.56,
+   "rtf": 1.078,
+   "peak": 0.8535436987876892
+  }
+ ],
+ "peak_ram_mb": 926
+}

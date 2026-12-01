@@ -1,0 +1,15 @@
+{
+ "engine": "phoasr",
+ "threads": 8,
+ "load_s": 119.52,
+ "rtf": 0.647,
+ "wer": 7.46,
+ "cer": 3.84,
+ "n": 15,
+ "audio_s": 153.0,
+ "proc_s": 99.0,
+ "ram_peak_mb": 1500,
+ "ram_delta_mb": 1467,
+ "sys_cpu_pct_avg": 42,
+ "mem_used_pct": 78.4
+}

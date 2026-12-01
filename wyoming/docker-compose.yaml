@@ -1,0 +1,35 @@
+# Hai container cùng image; mỗi container 1 STT + 1 TTS trên 1 cổng Wyoming.
+# Dữ liệu (model, cache) mount từ F: -> ./data
+services:
+  wyoming-a:   # zipformer (STT) + nghitts (TTS)
+    image: ghcr.io/luuquangvu/wyoming-vietnamese:latest
+    container_name: wyoming-a
+    restart: "no"
+    ports: ["10300:10300"]
+    environment:
+      WYOMING_PORT: 10300
+      STT_ENGINE: "zipformer"
+      TTS_ENGINE: "nghitts"
+      TTS_VOICE: "ngoc-huyen-moi, duy-onyx-moi, thanh-phuong-viettel"
+      LOG_LEVEL: "info"
+      OFFLINE: "true"
+      TTS_CACHE_ENABLED: "false"   # đo RTF thật, không trúng cache
+    volumes:
+      - ./data/a-cache:/app/.cache
+      - ./data/a-models:/app/models
+  wyoming-b:   # gipformer (STT) + zerotts 48 kHz (TTS)
+    image: ghcr.io/luuquangvu/wyoming-vietnamese:latest
+    container_name: wyoming-b
+    restart: "no"
+    ports: ["10301:10300"]
+    environment:
+      WYOMING_PORT: 10300
+      STT_ENGINE: "gipformer"
+      TTS_ENGINE: "zerotts"
+      TTS_VOICE: "maichi, baotrang, giahuy"
+      LOG_LEVEL: "info"
+      OFFLINE: "true"
+      TTS_CACHE_ENABLED: "false"   # đo RTF thật, không trúng cache
+    volumes:
+      - ./data/b-cache:/app/.cache
+      - ./data/b-models:/app/models

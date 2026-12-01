@@ -1,0 +1,8 @@
+# chỉ gửi những gì Dockerfile cần (context = gốc repo, có nhiều venv/model nặng)
+*
+!containers/common/**
+!containers/tts-vietvoice/**
+!tts-vietvoice/vietvoice/serve.py
+!tts-vietvoice/vietvoice/vv_patch.py
+**/__pycache__
+**/.venv

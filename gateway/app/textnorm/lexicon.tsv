@@ -1,0 +1,287 @@
+# từ<TAB>cách đọc. Khoá toàn chữ HOA (>= 2 ký tự) phân biệt hoa/thường (AI ≠ ai); khoá khác không phân biệt.
+# Số nhiều (-s, -es) tự rút gọn: builds → bin. Có thể thêm dòng; engines đọc lại khi khởi động lại gateway.
+
+# --- lập trình / công nghệ
+claude	Clốt
+anthropic	Ăn trô pích
+build	bin
+test	tét
+module	mô đun
+commit	com mít
+push	pút
+pull	pun
+merge	mơ
+branch	brăn
+deploy	đi ploi
+bug	bấc
+debug	đì bấc
+server	sơ vơ
+client	clai ần
+code	cốt
+coding	cố đinh
+file	phai
+folder	phôn đơ
+email	i meo
+online	on lai
+offline	óp lai
+app	áp
+web	quép
+website	quép sai
+browser	brao do
+google	Gu gồ
+facebook	Phây búc
+zalo	Da lô
+youtube	Du túp
+tiktok	Tích tóc
+iphone	ai phôn
+ipad	ai pét
+macbook	méc búc
+windows	Win đâu
+android	An đroi
+linux	Li nắc
+python	Pai thon
+java	Gia va
+javascript	Gia va sờ cript
+typescript	Tai sờ cript
+github	Ghít hấp
+gitlab	Ghít lép
+docker	đóc cơ
+kubernetes	Ku be nét
+node	nốt
+nodejs	nốt gây ét
+react	ri ác
+vue	viu
+api	ây pi ai
+json	gây sơn
+yaml	da mồ
+html	hát tê em eo
+css	xi ét ét
+sql	ét kiu eo
+http	hát ti ti pi
+https	hát ti ti pi ét
+url	diu a eo
+ip	ai pi
+vpn	vi pi en
+wifi	quai phai
+bluetooth	blu tút
+usb	diu ét bi
+cpu	xi pi diu
+gpu	gi pi diu
+ram	ram
+ssd	ét ét đi
+AI	ây ai
+llm	eo eo em
+gpt	gi pi ti
+chatgpt	chát gi pi ti
+openai	âu pần ây ai
+ollama	ô la ma
+qwen	quen
+tts	ti ti ét
+stt	ét ti ti
+asr	ây ét a
+ok	ô kê
+okay	ô kê
+hello	he lô
+hi	hai
+bye	bai
+cloud	clau
+update	áp đết
+upgrade	áp grết
+install	in xtôn
+download	đao lốt
+upload	áp lốt
+login	lốc in
+logout	lốc ao
+password	pát quớt
+username	diu zơ nêm
+config	côn phích
+setting	sét tinh
+settings	sét tinh
+log	lốc
+error	e rơ
+warning	goa ninh
+release	ri lít
+version	vơ sần
+feature	phít chơ
+fix	phích
+hotfix	hót phích
+review	ri viu
+pull-request	pun re quét
+pr	pi a
+issue	í su
+ticket	ti két
+task	tát
+sprint	sờ prin
+backlog	béc lốc
+team	tim
+meeting	mi tinh
+deadline	đét lai
+project	pro jếch
+dashboard	đách bo
+database	đa ta bết
+data	đa ta
+cache	cát
+queue	kiu
+stream	sờ trim
+streaming	sờ tri minh
+chunk	chơnk
+token	tô ken
+prompt	prôm
+model	mô đồ
+agent	ây giần
+bot	bót
+chatbot	chát bót
+voice	voi
+realtime	ri ồ tai
+real-time	ri ồ tai
+latency	lây tần xi
+demo	đê mô
+beta	bê ta
+free	phri
+premium	prê mi âm
+pro	pro
+plus	plớt
+max	mác
+mini	mi ni
+ultra	ân tra
+smart	sờ mát
+phone	phôn
+laptop	láp tóp
+mouse	mao
+keyboard	ki bót
+camera	ca me ra
+video	vi đê ô
+audio	au đi ô
+podcast	pót cát
+livestream	lai sờ trim
+like	lai
+share	se
+comment	com men
+follow	phô lâu
+hashtag	hát thét
+inbox	in bóc
+spam	sờ pam
+link	link
+slack	sờ lách
+zoom	dum
+teams	tim
+excel	éc xeo
+word	quớt
+powerpoint	pao pôi
+sheet	sít
+sheets	sít
+drive	đờ rai
+docs	đóc
+notion	nâu sần
+telegram	te le gram
+linkedin	lin kơ đin
+twitter	tuýt tơ
+instagram	in xta gram
+amazon	a ma dôn
+apple	áp pồ
+microsoft	mai cro sóp
+samsung	Sam sung
+nvidia	en vi đi a
+intel	in teo
+amd	ây em đi
+tesla	tét la
+bitcoin	bít coin
+ethereum	ê thi ri âm
+crypto	cờ rip tô
+blockchain	blóc chên
+
+# --- đơn vị (đi sau số)
+km	ki lô mét
+kg	ki lô gam
+cm	xen ti mét
+mm	mi li mét
+ml	mi li lít
+kb	ki lô bai
+mb	mê ga bai
+gb	ghi ga bai
+tb	tê ra bai
+khz	ki lô héc
+mhz	mê ga héc
+ghz	ghi ga héc
+kw	ki lô oát
+kwh	ki lô oát giờ
+ms	mi li giây
+fps	ép pi ét
+px	pích xeo
+vnd	đồng
+vnđ	đồng
+usd	đô la Mỹ
+eur	ơ rô
+jpy	yên Nhật
+cny	nhân dân tệ
+btc	bít coin
+eth	ê thi
+
+# --- tài chính / chứng khoán
+vn-index	vi en in đếch
+vnindex	vi en in đếch
+hnx-index	hát en ích in đếch
+hnx	hát en ích
+upcom	úp com
+vn30	vi en ba mươi
+etf	i ti ép
+ipo	ai pi âu
+gdp	gi đi pi
+cpi	xi pi ai
+pmi	pi em ai
+fed	phét
+fomc	ép âu em xi
+ecb	i xi bi
+imf	ai em ép
+wto	đắp liu ti âu
+opec	ô péc
+roe	a âu i
+roa	a âu ây
+eps	i pi ét
+bank	banh
+margin	ma gin
+trading	trây đinh
+trader	trây đơ
+fomo	phô mô
+sjc	ét di xi
+doji	đô ji
+forex	pho rếch
+etp	i ti pi
+vcb	vê xê bê
+bidv	bi i đi vi
+fpt	ép pi ti
+hpg	hát pi gi
+vic	vi ai xi
+vnm	vi en em
+ssi	ét ét ai
+vnd-direct	vi en đi
+vnd	đồng
+
+# --- viết tắt tiếng Việt (toàn chữ HOA, phân biệt hoa/thường)
+VN	Việt Nam
+UBND	Ủy ban nhân dân
+HĐND	Hội đồng nhân dân
+HĐQT	hội đồng quản trị
+ĐHCĐ	đại hội cổ đông
+THPT	trung học phổ thông
+THCS	trung học cơ sở
+ĐH	đại học
+CĐ	cao đẳng
+CNTT	công nghệ thông tin
+NHNN	Ngân hàng Nhà nước
+TTCK	thị trường chứng khoán
+TNHH	trách nhiệm hữu hạn
+CTCP	công ty cổ phần
+NXB	nhà xuất bản
+TW	trung ương
+LNST	lợi nhuận sau thuế
+BCTC	báo cáo tài chính
+GĐ	giám đốc
+SĐT	số điện thoại
+ĐT	điện thoại
+HN	Hà Nội
+TPHCM	Thành phố Hồ Chí Minh
+BHXH	bảo hiểm xã hội
+BHYT	bảo hiểm y tế
+CMND	chứng minh nhân dân
+CCCD	căn cước công dân

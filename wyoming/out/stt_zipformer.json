@@ -1,0 +1,143 @@
+{
+ "model": "hynt/Zipformer-30M-RNNT-6000h",
+ "wer": 1.0,
+ "rtf": 0.30856791241710785,
+ "audio_s": 153.0,
+ "rows": [
+  {
+   "file": "11538048669768928262.wav",
+   "dur": 12.6,
+   "proc_s": 2.326,
+   "rtf": 0.185,
+   "wer": 1.0,
+   "ref": "Độ ẩm trên tay của bạn sẽ phản ứng với các lớp bên ngoài tạo cảm giác là lạ và nặn thành một loại vỏ.",
+   "hyp": "<"
+  },
+  {
+   "file": "15521543905177361253.wav",
+   "dur": 13.74,
+   "proc_s": 3.807,
+   "rtf": 0.277,
+   "wer": 1.0,
+   "ref": "Bệnh viện này đã làm theo quy trình kiểm soát lây nhiễm bao gồm cách ly bệnh nhân với các bệnh nhân khác để ngăn ngừa lây nhiễm có thể có cho những người khác.",
+   "hyp": "<"
+  },
+  {
+   "file": "1075070731814204468.wav",
+   "dur": 8.46,
+   "proc_s": 2.209,
+   "rtf": 0.261,
+   "wer": 1.0,
+   "ref": "Đầu tiên, hầu hết người cưỡi ngựa mang ủng có gót cao và đế trơn, khá hẹp.",
+   "hyp": "<"
+  },
+  {
+   "file": "17730604699257910277.wav",
+   "dur": 12.24,
+   "proc_s": 5.007,
+   "rtf": 0.409,
+   "wer": 1.0,
+   "ref": "Ông ta sau đó được chuyển đến Bệnh viện Addenbrooke ở Cambridge.",
+   "hyp": "<"
+  },
+  {
+   "file": "817385464682514867.wav",
+   "dur": 9.48,
+   "proc_s": 3.27,
+   "rtf": 0.345,
+   "wer": 1.0,
+   "ref": "Thành phố này đối lập hoàn toàn với những thành phố khác trong nước vì nơi đây mang đậm phong cách Ả-rập hơn là châu Phi.",
+   "hyp": "<"
+  },
+  {
+   "file": "8340383448516013638.wav",
+   "dur": 8.94,
+   "proc_s": 2.518,
+   "rtf": 0.282,
+   "wer": 1.0,
+   "ref": "Việc này cho phép người chơi điều khiển hành động và di chuyển trong trò chơi video bằng việc di chuyển thiết bị trong không trung.",
+   "hyp": "<"
+  },
+  {
+   "file": "8360468245999715780.wav",
+   "dur": 9.84,
+   "proc_s": 2.353,
+   "rtf": 0.239,
+   "wer": 1.0,
+   "ref": "Những khu vực rộng lớn xa hơn về phía bắc có dân số khá thưa thớt và một số vùng gần như là đất hoang không có người ở.",
+   "hyp": "<"
+  },
+  {
+   "file": "16542059101578030386.wav",
+   "dur": 9.18,
+   "proc_s": 2.979,
+   "rtf": 0.325,
+   "wer": 1.0,
+   "ref": "Số Rossby càng nhỏ, ngôi sao càng ít hoạt động liên quan tới nghịch đảo từ trường.",
+   "hyp": "<"
+  },
+  {
+   "file": "7010634734664870882.wav",
+   "dur": 9.0,
+   "proc_s": 2.088,
+   "rtf": 0.232,
+   "wer": 1.0,
+   "ref": "Sau khi xảy ra tai nạn, Gibson đã được đưa vào bệnh viện nhưng mất không lâu sau đó.",
+   "hyp": "<"
+  },
+  {
+   "file": "10205789067921017036.wav",
+   "dur": 9.3,
+   "proc_s": 2.771,
+   "rtf": 0.298,
+   "wer": 1.0,
+   "ref": "Blog là công cụ kích thích sự hợp tác và khuyến khích học sinh mở rộng việc học tập ra ngoài khuôn khổ lớp học truyền thống.",
+   "hyp": "<"
+  },
+  {
+   "file": "13884391343743752501.wav",
+   "dur": 10.2,
+   "proc_s": 3.883,
+   "rtf": 0.381,
+   "wer": 1.0,
+   "ref": "Rolando Mendoza đã bắn vào các du khách bằng khẩu súng trường M16 của hắn.",
+   "hyp": "<"
+  },
+  {
+   "file": "7457323887295319115.wav",
+   "dur": 8.46,
+   "proc_s": 2.523,
+   "rtf": 0.298,
+   "wer": 1.0,
+   "ref": "Tương tự như mặt trăng tác động lực hấp dẫn lên trái đất và gây ra thủy triều, Dải Ngân hà cũng tác động lực lên thiên hà Nhân Mã.",
+   "hyp": "<"
+  },
+  {
+   "file": "2152154044308669251.wav",
+   "dur": 12.36,
+   "proc_s": 3.933,
+   "rtf": 0.318,
+   "wer": 1.0,
+   "ref": "Gió mạnh, mưa đá, lượng mưa nhiều, và cháy rừng là các loại và sự ảnh hưởng của thời tiết khắc nghiệt, cũng như bão tố, lốc xoáy, vòi rồng biển, và bão lốc xoáy nhiệt đới.",
+   "hyp": "<"
+  },
+  {
+   "file": "11460046455704242163.wav",
+   "dur": 10.32,
+   "proc_s": 5.815,
+   "rtf": 0.563,
+   "wer": 1.0,
+   "ref": "Tất cả mọi người đều tham gia vào xã hội và sử dụng các hệ thống giao thông. Gần như ai cũng than phiền về các hệ thống giao thông này.",
+   "hyp": "<"
+  },
+  {
+   "file": "12189153065260610544.wav",
+   "dur": 8.88,
+   "proc_s": 1.729,
+   "rtf": 0.195,
+   "wer": 1.0,
+   "ref": "Đừng phá hoại cảnh quan bằng cách viết vẽ, khắc tranh phun sơn lên tường.",
+   "hyp": "<"
+  }
+ ]
+}

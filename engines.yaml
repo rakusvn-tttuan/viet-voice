@@ -1,0 +1,207 @@
+# Engine registry (manifest format: docs/std.md §1). rtf_cpu = latest measurement on i5-1340P, mostly with a busy host.
+engines:
+- id: nghitts
+  kind: tts
+  name: NghiTTS (wyoming, sherpa-onnx)
+  url: http://127.0.0.1:8604
+  sample_rate: 22050
+  stream: sentence
+  realtime: true
+  rtf_cpu: 0.4
+  clone: false
+  voices: dynamic
+  license: MIT
+  start: hub/start-wyoming-tts.sh
+  container: tts-nghitts
+  tags: [fast, default-tts]
+- id: vieneu
+  kind: tts
+  name: VieNeu-TTS v3 Turbo
+  url: http://127.0.0.1:8601
+  sample_rate: 48000
+  stream: native
+  realtime: false          # 1.3 on a busy host; README claims 0.5–0.6 — re-measure
+  rtf_cpu: 1.3
+  clone: true
+  voices: dynamic
+  license: Apache-2.0
+  start: tts-vieneu/vieneu/run-server.sh
+  container: tts-vieneu
+  tags: [quality]
+- id: vietvoice
+  kind: tts
+  name: VietVoice-TTS
+  url: http://127.0.0.1:8602
+  sample_rate: 24000
+  stream: sentence
+  realtime: false
+  rtf_cpu: 8.9
+  clone: false             # clone works in the library; the worker does not expose POST /v1/voices yet
+  voices: dynamic
+  license: MIT
+  start: tts-vietvoice/vietvoice/run-server.sh
+  container: tts-vietvoice
+  tags: [batch]
+- id: viet-tts
+  kind: tts
+  name: viet-tts (dangvansam)
+  url: http://127.0.0.1:8603
+  sample_rate: 22050
+  stream: sentence
+  realtime: false
+  rtf_cpu: 6.1
+  clone: false
+  voices: dynamic
+  license: CC-BY-NC-4.0    # model weights; code Apache-2.0
+  start: tts-vietvoice/viet-tts/run-server.sh
+  stop: docker stop viettts-8603
+  container: tts-viettts
+  tags: [batch]
+- id: kani
+  kind: tts
+  name: kani-tts-370m-vie
+  url: http://127.0.0.1:8605
+  sample_rate: 22050
+  stream: sentence
+  realtime: false
+  rtf_cpu: 8.5
+  clone: false
+  voices: dynamic
+  license: Apache-2.0
+  start: tts-vieneu/kani/run-server.sh
+  container: tts-kani
+  tags: [batch]
+
+# STT: url = worker (hub/stt_serve.py), engine = name passed as ?engine=
+- id: gipformer
+  kind: stt
+  name: Gipformer 1.5 (68M)
+  url: http://127.0.0.1:8611
+  engine: gipformer
+  stream: none
+  realtime: true
+  rtf_cpu: 0.1
+  license: Apache-2.0
+  worker: onnx
+  container: stt-onnx
+  tags: [fast, default-stt]
+- id: gipformer-int8
+  kind: stt
+  name: Gipformer 1.5 int8
+  url: http://127.0.0.1:8611
+  engine: gipformer-int8
+  stream: none
+  realtime: true
+  rtf_cpu: 0.08
+  license: Apache-2.0
+  worker: onnx
+  container: stt-onnx
+  tags: []
+- id: vietasr
+  kind: stt
+  name: viet-asr (dangvansam)
+  url: http://127.0.0.1:8611
+  engine: vietasr
+  stream: none
+  realtime: true
+  rtf_cpu: 0.2
+  license: Apache-2.0
+  worker: onnx
+  container: stt-onnx
+  tags: []
+- id: phowhisper-small
+  kind: stt
+  name: PhoWhisper small (244M)
+  url: http://127.0.0.1:8612
+  engine: phowhisper-small
+  stream: none
+  realtime: false
+  rtf_cpu: 1.0
+  license: BSD-3-Clause
+  worker: torch
+  container: stt-torch
+  tags: [accurate]
+- id: phowhisper-base
+  kind: stt
+  name: PhoWhisper base (74M)
+  url: http://127.0.0.1:8612
+  engine: phowhisper-base
+  stream: none
+  realtime: true
+  rtf_cpu: 0.4
+  license: BSD-3-Clause
+  worker: torch
+  container: stt-torch
+  tags: []
+- id: phowhisper-tiny
+  kind: stt
+  name: PhoWhisper tiny (39M)
+  url: http://127.0.0.1:8612
+  engine: phowhisper-tiny
+  stream: none
+  realtime: true
+  rtf_cpu: 0.2
+  license: BSD-3-Clause
+  worker: torch
+  container: stt-torch
+  tags: []
+- id: phoasr
+  kind: stt
+  name: PhoASR whisper-small
+  url: http://127.0.0.1:8612
+  engine: phoasr
+  stream: none
+  realtime: false
+  rtf_cpu: 1.0
+  license: check-upstream
+  worker: torch
+  container: stt-torch
+  tags: []
+- id: chunkformer
+  kind: stt
+  name: ChunkFormer (110M)
+  url: http://127.0.0.1:8612
+  engine: chunkformer
+  stream: none
+  realtime: true
+  rtf_cpu: 0.3
+  license: check-upstream
+  worker: torch
+  container: stt-torch
+  tags: []
+- id: wyoming-zipformer
+  kind: stt
+  name: Zipformer (wyoming)
+  url: http://127.0.0.1:8613
+  engine: wyoming-zipformer
+  stream: none
+  realtime: true
+  rtf_cpu: 0.26
+  license: Apache-2.0
+  worker: wyoming
+  container: stt-wyoming
+  tags: []
+- id: wyoming-gipformer
+  kind: stt
+  name: Gipformer (wyoming)
+  url: http://127.0.0.1:8613
+  engine: wyoming-gipformer
+  stream: none
+  realtime: true
+  rtf_cpu: 0.25
+  license: Apache-2.0
+  worker: wyoming
+  container: stt-wyoming
+  tags: []
+
+# STT worker processes (started by the gateway supervisor)
+workers:
+  onnx:    { port: 8611, python: stt/venv-onnx/Scripts/python.exe,  engines: "gipformer,gipformer-int8,vietasr" }
+  torch:   { port: 8612, python: stt/venv-torch/Scripts/python.exe, engines: "phowhisper-tiny,phowhisper-base,phowhisper-small,phoasr,chunkformer" }
+  wyoming: { port: 8613, python: wyoming/.venv/Scripts/python.exe,  engines: "wyoming-zipformer=10300,wyoming-gipformer=10301", pre: "docker start wyoming-a wyoming-b" }
+
+llm:
+  base_url: http://127.0.0.1:11435/v1     # Ollama in container ollama-bench (docker start ollama-bench)
+  model: "qwen3-asmcmp:latest"   # Qwen3-0.6B Q8_0 imported earlier; /no_think prompt keeps replies short
+  start: docker start ollama-bench
+  system: "Bạn là trợ lý giọng nói tiếng Việt. Trả lời ngắn gọn, tự nhiên, 1–3 câu, không dùng markdown, emoji hay danh sách."

@@ -1,0 +1,38 @@
+{
+ "tag": "v3nano-fp32",
+ "load_s": 92.80227518081665,
+ "sr": 24000,
+ "n_voices": 11,
+ "threads": 16,
+ "runs": [
+  {
+   "name": "warmup-v3nano-fp32",
+   "synth_s": 10.95,
+   "audio_s": 3.47,
+   "rtf": 3.155,
+   "peak": 0.8520001769065857
+  },
+  {
+   "name": "s1-v3nano-fp32",
+   "synth_s": 9.15,
+   "audio_s": 3.48,
+   "rtf": 2.629,
+   "peak": 0.9524184465408325
+  },
+  {
+   "name": "s2-v3nano-fp32",
+   "synth_s": 12.19,
+   "audio_s": 5.02,
+   "rtf": 2.428,
+   "peak": 0.8981528282165527
+  },
+  {
+   "name": "s3-v3nano-fp32",
+   "synth_s": 10.11,
+   "audio_s": 4.93,
+   "rtf": 2.05,
+   "peak": 0.9541542530059814
+  }
+ ],
+ "peak_ram_mb": 443
+}

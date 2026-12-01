@@ -1,0 +1,8 @@
+# chỉ gửi những gì Dockerfile cần (context = gốc repo, có nhiều venv/model nặng)
+*
+!containers/common/**
+!containers/stt-onnx/**
+!hub/stt_serve.py
+!stt/engines.py
+**/__pycache__
+**/.venv

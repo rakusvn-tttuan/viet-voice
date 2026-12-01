@@ -1,0 +1,29 @@
+{
+ "voice": "Mai Chi",
+ "rows": [
+  {
+   "file": "blow_s1.wav",
+   "rate": 48000,
+   "dur": 3.68,
+   "total_s": 9.15,
+   "first_audio_s": 1.385,
+   "rtf": 2.486
+  },
+  {
+   "file": "blow_s2.wav",
+   "rate": 48000,
+   "dur": 4.96,
+   "total_s": 15.449,
+   "first_audio_s": 0.826,
+   "rtf": 3.115
+  },
+  {
+   "file": "blow_s3.wav",
+   "rate": 48000,
+   "dur": 5.28,
+   "total_s": 11.563,
+   "first_audio_s": 0.886,
+   "rtf": 2.19
+  }
+ ]
+}

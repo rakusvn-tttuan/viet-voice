@@ -1,0 +1,56 @@
+{
+ "load_s": 13.3,
+ "threads": 8,
+ "peak_ram_mb": 2795,
+ "runs": [
+  {
+   "name": "warmup",
+   "spk": "nam-mien-bac",
+   "synth_s": 47.74,
+   "audio_s": 4.4,
+   "rtf": 10.85
+  },
+  {
+   "name": "s1",
+   "spk": "nam-mien-bac",
+   "synth_s": 49.82,
+   "audio_s": 5.28,
+   "rtf": 9.435
+  },
+  {
+   "name": "s2",
+   "spk": "nam-mien-bac",
+   "synth_s": 48.03,
+   "audio_s": 6.24,
+   "rtf": 7.697
+  },
+  {
+   "name": "s3",
+   "spk": "nam-mien-bac",
+   "synth_s": 61.72,
+   "audio_s": 6.24,
+   "rtf": 9.892
+  },
+  {
+   "name": "s1-nu-mien-bac",
+   "spk": "nu-mien-bac",
+   "synth_s": 75.18,
+   "audio_s": 5.52,
+   "rtf": 13.619
+  },
+  {
+   "name": "s1-nam-mien-nam",
+   "spk": "nam-mien-nam",
+   "synth_s": 50.25,
+   "audio_s": 4.96,
+   "rtf": 10.132
+  },
+  {
+   "name": "s1-nu-mien-nam",
+   "spk": "nu-mien-nam",
+   "synth_s": 40.7,
+   "audio_s": 5.12,
+   "rtf": 7.949
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+# chỉ gửi những gì Dockerfile cần (context = gốc repo, có nhiều venv/model nặng)
+*
+!containers/common/**
+!containers/tts-nghitts/**
+!wyoming/serve.py
+!wyoming/wyoming_client.py
+**/__pycache__
+**/.venv

@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viet Voice Lab</title>
+<style>
+:root {
+  --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e3e2dc;
+  --accent: #2f6fdf; --accent-ink: #fff; --ok: #1f8a4c; --off: #b0aea6; --err: #c0392b; --chip: #eeede8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161615; --panel: #1f1f1d; --ink: #ecebe6; --muted: #9b9a93; --line: #33322f;
+    --accent: #6d9cf0; --accent-ink: #0d0d0c; --ok: #4cc27f; --off: #5a5954; --err: #ef6b5b; --chip: #2a2a27;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161615; --panel: #1f1f1d; --ink: #ecebe6; --muted: #9b9a93; --line: #33322f;
+  --accent: #6d9cf0; --accent-ink: #0d0d0c; --ok: #4cc27f; --off: #5a5954; --err: #ef6b5b; --chip: #2a2a27;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1180px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+h1 { font-size: 17px; margin: 0 12px 0 0; }
+nav button { background: none; border: 0; padding: 8px 12px; color: var(--muted); font: inherit; cursor: pointer; border-bottom: 2px solid transparent; }
+nav button.on { color: var(--ink); border-color: var(--accent); }
+.spacer { flex: 1; }
+main { max-width: 1180px; margin: 0 auto; padding: 16px; }
+.cols { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+.card h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+textarea, input[type=text], select { width: 100%; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }
+textarea { min-height: 96px; resize: vertical; }
+button.btn { background: var(--chip); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+button.btn:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.chips button { font-size: 13px; }
+.prov { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.prov:first-of-type { border-top: 0; }
+.prov .name { font-weight: 600; }
+.prov .note { grid-column: 2 / 4; color: var(--muted); font-size: 13px; }
+.prov .voice { grid-column: 2 / 4; display: grid; gap: 4px; }
+.prov .voice select, .prov .voice input { padding: 4px 8px; font-size: 13px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--off); margin-right: 6px; vertical-align: middle; }
+.dot.on { background: var(--ok); }
+.group { font-size: 13px; color: var(--muted); margin: 10px 0 2px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.result { border-top: 1px solid var(--line); padding: 10px 0; }
+.result:first-child { border-top: 0; }
+.result .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.result .head b { font-size: 14px; }
+.metrics { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.result audio { width: 100%; margin-top: 6px; height: 36px; }
+.text { margin-top: 4px; }
+.err { color: var(--err); }
+.ref { color: var(--muted); font-size: 13px; margin-top: 4px; }
+del { color: var(--err); text-decoration: line-through; }
+ins { color: var(--ok); text-decoration: none; border-bottom: 1px dotted var(--ok); }
+.src { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.src label { background: var(--chip); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.src input { display: none; }
+.src input:checked + span { color: var(--accent); font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.sample { font-size: 13px; color: var(--muted); margin-top: 8px; word-break: break-all; }
+.sample audio { width: 100%; height: 32px; }
+.empty { color: var(--muted); font-size: 14px; }
+.hint { color: var(--muted); font-size: 13px; }
+.hidden { display: none; }
+.dot.wait { background: #d9a520; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .dot.wait { animation: none; } }
+.livebar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.live { width: 8px; height: 8px; border-radius: 50%; background: var(--err); }
+.live.on { background: var(--ok); }
+@media (max-width: 700px) { #spark, #memText { display: none; } }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 7px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; border-top: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 860px) { .cols2 { grid-template-columns: 1fr; } }
+#feed { max-height: 480px; overflow-y: auto; }
+.job { border-top: 1px solid var(--line); padding: 8px 0; font-size: 14px; }
+.job:first-child { border-top: 0; }
+.job .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--chip); }
+.tag.tts { color: var(--accent); } .tag.stt { color: var(--ok); }
+#logBox { height: 480px; overflow-y: auto; font: 12px/1.45 ui-monospace, Consolas, monospace; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px; white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <h1>Viet Voice Lab</h1>
+  <nav id="tabs">
+    <button data-tab="tts" class="on">Đọc (TTS)</button>
+    <button data-tab="stt">Nghe (STT)</button>
+    <button data-tab="samples">Mẫu có sẵn</button>
+    <button data-tab="monitor">Giám sát</button>
+  </nav>
+  <span class="spacer"></span>
+  <span class="livebar" title="Tải CPU toàn máy, 3 phút gần nhất">
+    <span id="live" class="live"></span><span id="liveText">Đang kết nối…</span>
+    <svg id="spark" width="120" height="24" viewBox="0 0 120 24" aria-hidden="true"></svg>
+    <span id="cpuText" class="metrics"></span><span id="memText" class="metrics"></span>
+  </span>
+  <button class="btn" id="refresh">Làm mới</button>
+  <button class="btn" id="theme" title="Đổi giao diện sáng/tối">◐</button>
+</div></header>
+
+<main>
+  <!-- TTS -->
+  <section id="tab-tts">
+    <div class="cols">
+      <div>
+        <div class="card">
+          <h2>Văn bản</h2>
+          <textarea id="ttsText">Chào bạn, Claude đã hoàn thành công việc. Mời bạn kiểm tra kết quả.</textarea>
+          <div class="chips" id="presets"></div>
+        </div>
+        <div class="card">
+          <h2>Provider</h2>
+          <div id="ttsProviders" class="empty">Đang tải…</div>
+        </div>
+        <button class="btn primary" id="ttsRun" style="width:100%">Đọc bằng các provider đã chọn</button>
+        <p class="hint">Chạy lần lượt từng provider để không tranh CPU. RTF = thời gian tổng hợp / độ dài audio (dưới 1 là nhanh hơn thời gian thực).</p>
+      </div>
+      <div class="card"><h2>Kết quả</h2><div id="ttsOut" class="empty">Chưa có kết quả.</div></div>
+    </div>
+  </section>
+
+  <!-- STT -->
+  <section id="tab-stt" class="hidden">
+    <div class="cols">
+      <div>
+        <div class="card">
+          <h2>Đầu vào</h2>
+          <div class="src" id="srcPick">
+            <label><input type="radio" name="src" value="testset" checked><span>Bộ thử FLEURS</span></label>
+            <label><input type="radio" name="src" value="upload"><span>Tải file</span></label>
+            <label><input type="radio" name="src" value="mic"><span>Ghi âm</span></label>
+            <label><input type="radio" name="src" value="tts"><span>Từ kết quả TTS</span></label>
+          </div>
+          <div id="src-testset"><select id="testset"></select></div>
+          <div id="src-upload" class="hidden"><input type="file" id="upload" accept="audio/*"></div>
+          <div id="src-mic" class="hidden">
+            <button class="btn" id="rec">● Bắt đầu ghi</button> <span class="hint" id="recInfo"></span>
+          </div>
+          <div id="src-tts" class="hidden"><p class="hint" id="fromTts">Bấm "Gửi sang STT" ở một kết quả TTS.</p></div>
+          <audio id="sttPreview" controls style="width:100%;margin-top:10px;height:36px"></audio>
+          <label class="hint" for="sttRef">Câu chuẩn (để tính WER, có thể để trống)</label>
+          <textarea id="sttRef" style="min-height:60px"></textarea>
+        </div>
+        <div class="card">
+          <h2>Engine</h2>
+          <div id="sttProviders" class="empty">Đang tải…</div>
+        </div>
+        <button class="btn primary" id="sttRun" style="width:100%">Nhận dạng bằng các engine đã chọn</button>
+        <p class="hint">Lần đầu gọi một engine phải nạp model (vài giây tới vài chục giây); thời gian nạp được tách riêng khỏi RTF.</p>
+      </div>
+      <div class="card"><h2>Kết quả</h2><div id="sttOut" class="empty">Chưa có kết quả.</div></div>
+    </div>
+  </section>
+
+  <!-- Samples -->
+  <section id="tab-monitor" class="hidden">
+    <div class="card">
+      <div class="group" style="margin-top:0"><h2 style="margin:0">Server</h2>
+        <span><button class="btn" id="startAll">Bật tất cả</button> <button class="btn" id="stopAll">Tắt tất cả</button></span></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Loại</th><th>Server</th><th>Cổng</th><th>Trạng thái</th><th class="num">RAM</th><th class="num">Chạy được</th><th class="num">Lượt gọi</th><th class="num">RTF TB</th><th></th></tr></thead>
+        <tbody id="srvBody"></tbody>
+      </table></div>
+      <p class="hint" id="dockerInfo"></p>
+    </div>
+    <div class="cols2">
+      <div class="card"><h2>Hoạt động (mọi người xem trang)</h2><div id="feed"></div></div>
+      <div class="card">
+        <div class="group" style="margin-top:0"><h2 style="margin:0">Log trực tiếp</h2>
+          <span><select id="logSrc" style="width:auto"><option value="">tất cả</option></select> <button class="btn" id="logClear">Xoá</button></span></div>
+        <div id="logBox"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-samples" class="hidden">
+    <p class="hint">Các file wav các demo đã tạo sẵn, nghe được ngay cả khi server đang tắt.</p>
+    <div class="grid" id="samples"></div>
+  </section>
+</main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const PRESETS = [
+  'Chào bạn, Claude đã hoàn thành công việc. Mời bạn kiểm tra kết quả.',
+  'Hôm nay chỉ số VN-Index tăng 12,5 điểm, thanh khoản đạt hơn 20 nghìn tỷ đồng.',
+  'Tôi vừa chạy xong bản build, có ba test bị lỗi trong module thanh toán, bạn xem giúp nhé.',
+];
+let state = { tts: [], stt: [], sttServers: {} };
+let sttInput = null; // { blob: WAV 16 kHz mono, file?: server path, label }
+
+// ---------- prefs (per-viewer convenience only) ----------
+const pref = {
+  get(k, d) { try { const v = localStorage.getItem('vvl.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('vvl.' + k, JSON.stringify(v)); } catch {} },
+};
+
+// ---------- theme ----------
+const applyTheme = (t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+applyTheme(pref.get('theme', null));
+$('#theme').onclick = () => {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const cur = document.documentElement.dataset.theme || (dark ? 'dark' : 'light');
+  const next = cur === 'dark' ? 'light' : 'dark'; applyTheme(next); pref.set('theme', next);
+};
+
+// ---------- tabs ----------
+function showTab(t) {
+  for (const b of $('#tabs').children) b.classList.toggle('on', b.dataset.tab === t);
+  for (const id of ['tts', 'stt', 'samples', 'monitor']) $('#tab-' + id).classList.toggle('hidden', id !== t);
+  pref.set('tab', t);
+}
+$('#tabs').onclick = (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); };
+showTab(pref.get('tab', 'tts'));
+
+// ---------- audio helpers ----------
+function wavDuration(buf) { // seconds, from a PCM WAV header
+  const v = new DataView(buf); let off = 12, rate = 0, bytesPerSec = 0;
+  while (off + 8 <= v.byteLength) {
+    const id = String.fromCharCode(v.getUint8(off), v.getUint8(off + 1), v.getUint8(off + 2), v.getUint8(off + 3));
+    const size = v.getUint32(off + 4, true);
+    if (id === 'fmt ') { rate = v.getUint32(off + 12, true); bytesPerSec = v.getUint32(off + 16, true); }
+    if (id === 'data') return { dur: bytesPerSec ? (Math.min(size, v.byteLength - off - 8)) / bytesPerSec : 0, rate };
+    off += 8 + size + (size & 1);
+  }
+  return { dur: 0, rate };
+}
+async function to16kWav(blob) { // any browser-decodable audio -> 16 kHz mono PCM16 WAV
+  const ac = new AudioContext();
+  const src = await ac.decodeAudioData(await blob.arrayBuffer()); ac.close();
+  const n = Math.ceil(src.duration * 16000);
+  const off = new OfflineAudioContext(1, n, 16000);
+  const node = off.createBufferSource(); node.buffer = src; node.connect(off.destination); node.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const out = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const w = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); out.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, 16000, true); out.setUint32(28, 32000, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true);
+  w(36, 'data'); out.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 32767, true);
+  return new Blob([out], { type: 'audio/wav' });
+}
+
+// ---------- WER with word diff ----------
+const words = (s) => s.toLowerCase().normalize('NFC').replace(/[\p{P}\p{S}]/gu, ' ').split(/\s+/).filter(Boolean);
+function wer(ref, hyp) {
+  const r = words(ref), h = words(hyp), D = Array.from({ length: r.length + 1 }, (_, i) => [i, ...Array(h.length).fill(0)]);
+  for (let j = 1; j <= h.length; j++) D[0][j] = j;
+  for (let i = 1; i <= r.length; i++) for (let j = 1; j <= h.length; j++)
+    D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + (r[i - 1] === h[j - 1] ? 0 : 1));
+  const ops = []; let i = r.length, j = h.length; // backtrace to show what differs
+  while (i || j) {
+    if (i && j && D[i][j] === D[i - 1][j - 1] + (r[i - 1] === h[j - 1] ? 0 : 1)) {
+      ops.push(r[i - 1] === h[j - 1] ? esc(h[j - 1]) : `<del>${esc(r[i - 1])}</del> <ins>${esc(h[j - 1])}</ins>`); i--; j--;
+    } else if (i && D[i][j] === D[i - 1][j] + 1) { ops.push(`<del>${esc(r[i - 1])}</del>`); i--; }
+    else { ops.push(`<ins>${esc(h[j - 1])}</ins>`); j--; }
+  }
+  return { wer: r.length ? D[r.length][h.length] / r.length : 0, diff: ops.reverse().join(' ') };
+}
+
+// ---------- API ----------
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const ct = r.headers.get('content-type') || '';
+  if (!r.ok) { const b = ct.includes('json') ? await r.json() : { error: await r.text() }; throw new Error(b.error || r.statusText); }
+  return r;
+}
+// Re-render a section only when its own data changed, so playing audio / focused inputs are not reset.
+const sig = {};
+function applyStatus(s) {
+  state = s;
+  const parts = {
+    tts: [renderTtsProviders, s.tts.map((p) => [p.id, p.online, p.managed, p.startable])],
+    stt: [renderSttProviders, [s.sttServers, s.stt]],
+    samples: [renderSamples, s.tts.map((p) => p.sampleFiles)],
+    monitor: [renderServers, [s.tts.map((p) => [p.id, p.online, p.managed, p.since, p.startable]), s.sttServers]],
+  };
+  for (const [k, [fn, data]] of Object.entries(parts)) {
+    const j = JSON.stringify(data);
+    if (sig[k] === j) continue;
+    if (k === 'tts' && $('#ttsProviders').contains(document.activeElement)) continue; // user is typing a voice name
+    sig[k] = j; fn();
+  }
+}
+async function load() { applyStatus(await (await api('/api/providers')).json()); }
+$('#refresh').onclick = load;
+const pending = new Set(); // "kind-id" being started by this viewer, cleared when it comes online
+async function control(kind, id, action, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    await api(`/api/${kind}/${id}/${action}`, { method: 'POST' });
+    if (action === 'start') pending.add(`${kind}-${id}`);
+  } catch (e) { alert(e.message); } finally { if (btn) btn.disabled = false; }
+}
+// server state: on / starting (process up, health not yet OK) / off
+const srvState = (online, managed) => online ? 'on' : managed ? 'starting' : 'off';
+const STATE_TEXT = { on: 'đang chạy', starting: 'đang khởi động…', off: 'đang tắt' };
+
+// ---------- realtime (SSE) ----------
+const cpuHist = [];
+function connectEvents() {
+  const es = new EventSource('/api/events');
+  es.onopen = () => { $('#live').className = 'live on'; $('#liveText').textContent = 'Live'; };
+  es.onerror = () => { $('#live').className = 'live'; $('#liveText').textContent = 'Mất kết nối, đang nối lại…'; };
+  es.addEventListener('status', (e) => applyStatus(JSON.parse(e.data)));
+  es.addEventListener('metrics', (e) => onMetrics(JSON.parse(e.data)));
+  es.addEventListener('log', (e) => onLog(JSON.parse(e.data)));
+  es.addEventListener('jobs', (e) => { $('#feed').innerHTML = ''; JSON.parse(e.data).forEach(onJob); });
+  es.addEventListener('job', (e) => onJob(JSON.parse(e.data)));
+}
+let lastMetrics = null;
+function onMetrics(m) {
+  lastMetrics = m;
+  cpuHist.push(m.cpu); if (cpuHist.length > 90) cpuHist.shift();
+  $('#cpuText').textContent = `CPU ${(m.cpu * 100).toFixed(0)} %`;
+  $('#memText').textContent = `RAM ${(m.memUsed / 2 ** 30).toFixed(1)}/${(m.memTotal / 2 ** 30).toFixed(1)} GB`;
+  const w = 120, h = 24, pts = cpuHist.map((v, i) => `${(i / 89) * w},${h - v * h}`).join(' ');
+  $('#spark').innerHTML = `<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.5"/>`;
+  updateServerMetrics();
+  if (pending.size) for (const k of [...pending]) { // drop pending once the server answers
+    const [kind, ...rest] = k.split('-'); const id = rest.join('-');
+    const on = kind === 'tts' ? state.tts.find((p) => p.id === id)?.online : state.sttServers[id]?.online;
+    if (on) pending.delete(k);
+  }
+}
+const fmtMem = (b) => b == null ? '–' : b > 2 ** 30 ? `${(b / 2 ** 30).toFixed(2)} GB` : `${(b / 2 ** 20).toFixed(0)} MB`;
+const fmtAge = (t) => { if (!t) return '–'; const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} ph ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} ph`; };
+function serverRows() {
+  const rows = state.tts.map((p) => ({ key: `tts-${p.id}`, kind: 'tts', id: p.id, name: p.name, group: 'TTS', port: p.port,
+    st: srvState(p.online, p.managed), since: p.since, can: p.startable }));
+  for (const [k, s] of Object.entries(state.sttServers)) rows.push({ key: `stt-${k}`, kind: 'stt', id: k, name: SERVER_LABEL[k] || k,
+    group: 'STT', port: s.port, st: srvState(s.online, s.managed), since: s.since, can: s.installed, loaded: s.loaded });
+  return rows;
+}
+function renderServers() {
+  const tb = $('#srvBody'); tb.innerHTML = '';
+  for (const r of serverRows()) {
+    const tr = document.createElement('tr'); tr.dataset.key = r.key; tr.dataset.port = r.port ?? '';
+    tr.innerHTML = `<td>${r.group}</td><td><span class="dot ${r.st === 'on' ? 'on' : r.st === 'starting' ? 'wait' : ''}"></span>${esc(r.name)}`
+      + `${r.loaded?.length ? `<div class="hint">đã nạp: ${esc(r.loaded.join(', '))}</div>` : ''}</td>`
+      + `<td>${r.port ?? '–'}</td><td>${r.can ? STATE_TEXT[r.st] : '<span class="hint">chưa có script</span>'}</td>`
+      + `<td class="num mem">–</td><td class="num age">–</td><td class="num jobs">0</td><td class="num rtf">–</td>`
+      + `<td>${r.can ? `<button class="btn">${r.st === 'off' ? 'Bật' : 'Tắt'}</button>` : ''}</td>`;
+    const b = tr.querySelector('button');
+    if (b) b.onclick = () => control(r.kind, r.id, r.st === 'off' ? 'start' : 'stop', b);
+    tb.append(tr);
+  }
+  updateServerMetrics();
+}
+const jobStats = {}; // provider name -> {n, rtfSum}
+function updateServerMetrics() {
+  const rows = Object.fromEntries(serverRows().map((r) => [r.key, r]));
+  for (const tr of $('#srvBody').children) {
+    const r = rows[tr.dataset.key]; if (!r) continue;
+    const pm = lastMetrics?.ports?.[r.port];
+    tr.querySelector('.mem').textContent = r.st === 'off' ? '–' : fmtMem(pm?.mem);
+    tr.querySelector('.age').textContent = r.st === 'off' ? '–' : fmtAge(r.since);
+    const names = r.kind === 'tts' ? [r.name] : state.stt.filter((e) => e.server === r.id).map((e) => e.name);
+    let n = 0, sum = 0, cnt = 0;
+    for (const nm of names) { const s = jobStats[nm]; if (s) { n += s.n; sum += s.rtfSum; cnt += s.rtfN; } }
+    tr.querySelector('.jobs').textContent = n;
+    tr.querySelector('.rtf').textContent = cnt ? (sum / cnt).toFixed(2) : '–';
+  }
+  const d = lastMetrics?.docker || {};
+  $('#dockerInfo').textContent = d.error ? d.error : Object.entries(d).map(([k, v]) => `${k}: ${v}`).join(' · ') || 'không có container wyoming';
+}
+const seenJobs = new Map();
+function onJob(j) {
+  if (j.state !== 'running' && seenJobs.get(j.id) !== 'counted') {
+    const s = jobStats[j.provider] ||= { n: 0, rtfSum: 0, rtfN: 0 };
+    s.n++; if (j.rtf != null) { s.rtfSum += j.rtf; s.rtfN++; }
+    seenJobs.set(j.id, 'counted');
+  }
+  let el = document.getElementById('job-' + j.id);
+  if (!el) { el = document.createElement('div'); el.id = 'job-' + j.id; el.className = 'job'; $('#feed').prepend(el); }
+  while ($('#feed').children.length > 60) $('#feed').lastChild.remove();
+  const when = new Date(j.t0).toLocaleTimeString('vi-VN');
+  const res = j.state === 'running' ? '<span class="hint">đang chạy…</span>'
+    : j.state === 'error' ? `<span class="err">${esc(j.error)}</span>`
+    : `<span class="metrics">${(j.ms / 1000).toFixed(2)} s${j.audio_s ? ` · audio ${Number(j.audio_s).toFixed(1)} s · RTF ${j.rtf?.toFixed(2)}` : ''}</span>`
+      + (j.text ? `<div class="text">${esc(j.text)}</div>` : '');
+  el.innerHTML = `<div class="head"><span class="tag ${j.kind}">${j.kind.toUpperCase()}</span><b>${esc(j.provider)}</b><span class="hint">${when}</span></div>`
+    + `<div class="hint">${esc(j.label)}</div>${res}`;
+  updateServerMetrics();
+}
+const logSources = new Set();
+function onLog({ src, lines }) {
+  if (!logSources.has(src)) {
+    logSources.add(src);
+    const o = document.createElement('option'); o.value = src; o.textContent = src; $('#logSrc').append(o);
+  }
+  const box = $('#logBox'); const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+  for (const l of lines) {
+    const d = document.createElement('div'); d.dataset.src = src;
+    d.className = /error|traceback|exception|lỗi/i.test(l) ? 'err' : '';
+    d.textContent = `[${src}] ${l}`;
+    d.hidden = $('#logSrc').value && $('#logSrc').value !== src;
+    box.append(d);
+  }
+  while (box.children.length > 1500) box.firstChild.remove();
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+// ---------- TTS ----------
+PRESETS.forEach((t, i) => {
+  const b = document.createElement('button'); b.className = 'btn'; b.textContent = `Câu ${i + 1}`; b.title = t;
+  b.onclick = () => { $('#ttsText').value = t; }; $('#presets').append(b);
+});
+const ttsSel = new Set(pref.get('ttsSel', []));
+// ---- voice picker: list from the provider's /v1/voices (via hub), "Khác…" for a typed name ----
+const voiceCache = {}; // provider id -> {voices:[{id,label}], default}
+const CUSTOM = '__custom__';
+async function fillVoices(p, sel, txt) {
+  const saved = pref.get('voice.' + p.id, '');
+  const render = (list, def, note) => {
+    const opts = [`<option value="">${esc(note || ('Mặc định' + (def ? ` (${def})` : '')))}</option>`]
+      .concat(list.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`))
+      .concat(`<option value="${CUSTOM}">Khác… (nhập tên)</option>`);
+    sel.innerHTML = opts.join('');
+    const known = !saved || list.some((v) => v.id === saved);
+    sel.value = known ? saved : CUSTOM;
+    txt.value = known ? '' : saved;
+    txt.classList.toggle('hidden', sel.value !== CUSTOM);
+  };
+  sel.onchange = () => {
+    txt.classList.toggle('hidden', sel.value !== CUSTOM);
+    if (sel.value === CUSTOM) { txt.focus(); pref.set('voice.' + p.id, txt.value); } else pref.set('voice.' + p.id, sel.value);
+  };
+  txt.onchange = () => pref.set('voice.' + p.id, txt.value.trim());
+  if (!p.online) { const c = voiceCache[p.id]; render(c?.voices || [], c?.default, c ? null : 'Mặc định (bật server để xem danh sách giọng)'); return; }
+  render(voiceCache[p.id]?.voices || [], voiceCache[p.id]?.default, voiceCache[p.id] ? null : 'Đang tải danh sách giọng…');
+  if (voiceCache[p.id]) return;
+  try {
+    voiceCache[p.id] = await (await api(`/api/tts/${p.id}/voices`)).json();
+    render(voiceCache[p.id].voices, voiceCache[p.id].default);
+  } catch { render([], null, 'Mặc định (server không có danh sách giọng)'); }
+}
+function renderTtsProviders() {
+  const el = $('#ttsProviders'); el.className = ''; el.innerHTML = '';
+  for (const p of state.tts) {
+    const row = document.createElement('div'); row.className = 'prov';
+    const can = p.online, st = srvState(p.online, p.managed);
+    row.innerHTML = `
+      <input type="checkbox" ${ttsSel.has(p.id) ? 'checked' : ''} ${can ? '' : 'disabled'}>
+      <span class="name"><span class="dot ${st === 'on' ? 'on' : st === 'starting' ? 'wait' : ''}"></span>${esc(p.name)}</span>
+      <span>${p.startable ? `<button class="btn">${st === 'off' ? 'Bật' : 'Tắt'}</button>` : '<span class="hint">chưa có server</span>'}</span>
+      <span class="note">${esc(p.note)}${st === 'on' ? '' : ' · ' + STATE_TEXT[st]}</span>
+      <span class="voice"><select title="Giọng"></select><input type="text" class="hidden" placeholder="tên giọng"></span>`;
+    const cb = row.querySelector('input[type=checkbox]');
+    cb.onchange = () => { cb.checked ? ttsSel.add(p.id) : ttsSel.delete(p.id); pref.set('ttsSel', [...ttsSel]); };
+    fillVoices(p, row.querySelector('.voice select'), row.querySelector('.voice input'));
+    const btn = row.querySelector('button');
+    if (btn) btn.onclick = () => control('tts', p.id, st === 'off' ? 'start' : 'stop', btn);
+    el.append(row);
+  }
+}
+$('#ttsRun').onclick = async () => {
+  const text = $('#ttsText').value.trim(); if (!text) return;
+  const chosen = state.tts.filter((p) => ttsSel.has(p.id) && p.online);
+  const out = $('#ttsOut'); out.className = ''; out.innerHTML = '';
+  if (!chosen.length) { out.innerHTML = '<p class="empty">Chọn ít nhất một provider đang bật.</p>'; return; }
+  $('#ttsRun').disabled = true;
+  for (const p of chosen) {
+    const box = document.createElement('div'); box.className = 'result';
+    box.innerHTML = `<div class="head"><b>${esc(p.name)}</b><span class="metrics">đang tổng hợp…</span></div>`;
+    out.append(box);
+    try {
+      const r = await api('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ provider: p.id, text, voice: pref.get('voice.' + p.id, '') }) });
+      const ms = Number(r.headers.get('x-elapsed-ms')); const buf = await r.arrayBuffer();
+      const { dur, rate } = wavDuration(buf); const blob = new Blob([buf], { type: 'audio/wav' });
+      box.querySelector('.metrics').textContent =
+        `${(ms / 1000).toFixed(2)} s tổng hợp · audio ${dur.toFixed(2)} s · ${(rate / 1000).toFixed(1)} kHz · RTF ${dur ? (ms / 1000 / dur).toFixed(2) : '–'}`;
+      const a = document.createElement('audio'); a.controls = true; a.src = URL.createObjectURL(blob); box.append(a);
+      const send = document.createElement('button'); send.className = 'btn'; send.textContent = 'Gửi sang STT'; send.style.marginTop = '6px';
+      send.onclick = async () => setSttInput(await to16kWav(blob), `TTS ${p.name}`, text, 'tts');
+      box.append(send);
+    } catch (e) { box.querySelector('.metrics').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  }
+  $('#ttsRun').disabled = false;
+};
+
+// ---------- STT input ----------
+function setSttInput(blob, label, ref, src, file) {
+  sttInput = { blob, label, file };
+  $('#sttPreview').src = file ? '/files/' + file : URL.createObjectURL(blob);
+  if (ref != null) $('#sttRef').value = ref;
+  if (src === 'tts') { $('#fromTts').textContent = label; selectSrc('tts'); showTab('stt'); }
+}
+function selectSrc(v) {
+  $(`#srcPick input[value=${v}]`).checked = true;
+  for (const k of ['testset', 'upload', 'mic', 'tts']) $('#src-' + k).classList.toggle('hidden', k !== v);
+}
+$('#srcPick').onchange = (e) => { selectSrc(e.target.value); if (e.target.value === 'testset') $('#testset').onchange(); };
+$('#testset').onchange = () => {
+  const o = $('#testset').selectedOptions[0]; if (!o) return;
+  setSttInput(null, o.textContent, o.dataset.ref, 'testset', o.value);
+};
+$('#upload').onchange = async () => {
+  const f = $('#upload').files[0]; if (!f) return;
+  try { setSttInput(await to16kWav(f), f.name, '', 'upload'); } catch (e) { alert('Không đọc được file audio: ' + e.message); }
+};
+let rec = null;
+$('#rec').onclick = async () => {
+  if (rec) { rec.stop(); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { $('#recInfo').textContent = 'Không mở được micro: ' + e.message; return; }
+  const chunks = []; rec = new MediaRecorder(stream); const t0 = Date.now();
+  rec.ondataavailable = (e) => chunks.push(e.data);
+  rec.onstop = async () => {
+    stream.getTracks().forEach((t) => t.stop()); rec = null; $('#rec').textContent = '● Bắt đầu ghi';
+    const wav = await to16kWav(new Blob(chunks, { type: chunks[0]?.type }));
+    $('#recInfo').textContent = `đã ghi ${((Date.now() - t0) / 1000).toFixed(1)} s`;
+    setSttInput(wav, 'Ghi âm', '', 'mic');
+  };
+  rec.start(); $('#rec').textContent = '■ Dừng'; $('#recInfo').textContent = 'đang ghi…';
+};
+async function loadTestset() {
+  const list = await (await api('/api/testset')).json();
+  $('#testset').innerHTML = list.map((t, i) => `<option value="${esc(t.file)}" data-ref="${esc(t.ref)}">${i + 1}. ${esc(t.ref.slice(0, 70))}${t.ref.length > 70 ? '…' : ''}</option>`).join('');
+  if (list.length) $('#testset').onchange();
+}
+
+// ---------- STT engines ----------
+const sttSel = new Set(pref.get('sttSel', []));
+const SERVER_LABEL = { onnx: 'ONNX (sherpa-onnx)', torch: 'PyTorch (Whisper, ChunkFormer)', wyoming: 'Wyoming (Docker)' };
+function renderSttProviders() {
+  const el = $('#sttProviders'); el.className = ''; el.innerHTML = '';
+  for (const [k, s] of Object.entries(state.sttServers)) {
+    const g = document.createElement('div'); g.className = 'group';
+    const st = srvState(s.online, s.managed);
+    g.innerHTML = `<span><span class="dot ${st === 'on' ? 'on' : st === 'starting' ? 'wait' : ''}"></span>${esc(SERVER_LABEL[k] || k)} · :${s.port} · ${s.installed ? STATE_TEXT[st] : 'chưa cài venv'}</span>`;
+    if (s.installed) {
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = st === 'off' ? 'Bật' : 'Tắt';
+      b.onclick = () => control('stt', k, st === 'off' ? 'start' : 'stop', b); g.append(b);
+    }
+    el.append(g);
+    for (const e of state.stt.filter((x) => x.server === k)) {
+      const row = document.createElement('label'); row.className = 'prov'; row.style.cursor = 'pointer';
+      const loaded = s.loaded.includes(e.id);
+      row.innerHTML = `<input type="checkbox" ${sttSel.has(e.id) ? 'checked' : ''} ${s.online ? '' : 'disabled'}>
+        <span>${esc(e.name)}</span><span class="hint">${loaded ? 'đã nạp' : ''}</span>`;
+      const cb = row.querySelector('input');
+      cb.onchange = () => { cb.checked ? sttSel.add(e.id) : sttSel.delete(e.id); pref.set('sttSel', [...sttSel]); };
+      el.append(row);
+    }
+  }
+}
+$('#sttRun').onclick = async () => {
+  const out = $('#sttOut'); out.className = ''; out.innerHTML = '';
+  if (!sttInput) { out.innerHTML = '<p class="empty">Chọn đầu vào trước.</p>'; return; }
+  const chosen = state.stt.filter((e) => sttSel.has(e.id) && state.sttServers[e.server]?.online);
+  if (!chosen.length) { out.innerHTML = '<p class="empty">Chọn ít nhất một engine có server đang bật.</p>'; return; }
+  const ref = $('#sttRef').value.trim();
+  if (ref) out.innerHTML = `<div class="ref">Câu chuẩn: ${esc(ref)}</div>`;
+  $('#sttRun').disabled = true;
+  for (const e of chosen) {
+    const box = document.createElement('div'); box.className = 'result';
+    box.innerHTML = `<div class="head"><b>${esc(e.name)}</b><span class="metrics">đang nhận dạng…</span></div>`;
+    out.append(box);
+    try {
+      const url = `/api/stt?engine=${encodeURIComponent(e.id)}` + (sttInput.file ? `&file=${encodeURIComponent(sttInput.file)}` : '');
+      const r = await (await api(url, { method: 'POST', body: sttInput.file ? undefined : sttInput.blob })).json();
+      if (r.error) throw new Error(r.error);
+      const w = ref ? wer(ref, r.text) : null;
+      box.querySelector('.metrics').textContent = `${(r.ms / 1000).toFixed(2)} s · audio ${r.audio_s} s · RTF ${(r.ms / 1000 / r.audio_s).toFixed(2)}`
+        + (r.load_ms ? ` · nạp model ${(r.load_ms / 1000).toFixed(1)} s` : '') + (w ? ` · WER ${(w.wer * 100).toFixed(1)} %` : '');
+      const t = document.createElement('div'); t.className = 'text'; t.innerHTML = w ? w.diff : esc(r.text); box.append(t);
+    } catch (err) { box.querySelector('.metrics').innerHTML = `<span class="err">${esc(err.message)}</span>`; }
+  }
+  $('#sttRun').disabled = false;
+};
+
+// ---------- samples ----------
+function renderSamples() {
+  const el = $('#samples'); el.innerHTML = '';
+  for (const p of state.tts) {
+    const c = document.createElement('div'); c.className = 'card';
+    c.innerHTML = `<h2>${esc(p.name)}</h2>` + (p.sampleFiles.length ? '' : '<p class="empty">Chưa có file mẫu.</p>');
+    for (const f of p.sampleFiles.slice(0, 40)) {
+      const s = document.createElement('div'); s.className = 'sample';
+      s.innerHTML = `${esc(f.slice(p.samples.length + 1))}<audio controls preload="none" src="/files/${encodeURI(f)}"></audio>`;
+      el.append(c); c.append(s);
+    }
+    el.append(c);
+  }
+}
+
+$('#startAll').onclick = (e) => { const b = e.target; b.disabled = true; api('/api/all/start', { method: 'POST' }).catch((x) => alert(x.message)).finally(() => { b.disabled = false; }); };
+$('#stopAll').onclick = (e) => { if (!confirm('Tắt mọi server TTS/STT?')) return; const b = e.target; b.disabled = true; api('/api/all/stop', { method: 'POST' }).catch((x) => alert(x.message)).finally(() => { b.disabled = false; }); };
+$('#logSrc').onchange = () => { const v = $('#logSrc').value; for (const d of $('#logBox').children) d.hidden = v && d.dataset.src !== v; };
+$('#logClear').onclick = () => { $('#logBox').innerHTML = ''; };
+setInterval(updateServerMetrics, 1000); // uptime ticks between metric events
+
+load().catch((e) => { $('#ttsProviders').innerHTML = `<span class="err">${esc(e.message)}</span>`; });
+connectEvents();
+loadTestset().catch(() => {});
+</script>
+</body>
+</html>
