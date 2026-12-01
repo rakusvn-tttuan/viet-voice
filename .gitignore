@@ -26,6 +26,7 @@ wyoming/rt/
 *.flac
 stt-testset/raw/
 hub/logs/
+**/logs/
 *.log
 # vendored site-packages / build output
 **/linux-site/
