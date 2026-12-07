@@ -449,7 +449,8 @@ async def _log_loop() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(app):
-    tasks = [asyncio.create_task(_tick_loop()), asyncio.create_task(_log_loop())]
+    from .api_history import purge_loop
+    tasks = [asyncio.create_task(_tick_loop()), asyncio.create_task(_log_loop()), asyncio.create_task(purge_loop())]
     try:
         yield
     finally:

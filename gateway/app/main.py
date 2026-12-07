@@ -10,7 +10,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import admin, api_openai
+from . import admin, api_history, api_openai
+from .audit import AuditMiddleware
 from .config import UI_DIR
 from .errors import GatewayError
 
@@ -54,6 +55,8 @@ async def _unhandled(_: Request, e: Exception):
 
 
 app.include_router(api_openai.router)
+app.include_router(api_history.router)
+app.add_middleware(AuditMiddleware)
 app.include_router(admin.router)
 
 try:                         # router realtime do agent khác viết; chưa có thì bỏ qua

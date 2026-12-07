@@ -40,6 +40,8 @@ stt/.ffmpeg/
 *.pem
 !containers/no-ca.pem
 .cache/
+# lịch sử chuyển đổi + nhật ký thao tác của gateway (VV_DATA)
+/data/
 .scratch/
 containers/local-ca/
 

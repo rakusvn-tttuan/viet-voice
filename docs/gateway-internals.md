@@ -11,7 +11,7 @@
 ## Module và chủ sở hữu
 | File | Chủ | Nội dung |
 |---|---|---|
-| `app/main.py` | core | tạo `app`, include router: `api_openai`, `admin`, và `app.realtime.router` nếu import được (try/except ImportError → log cảnh báo); mount `ui/` tĩnh tại `/` (html=True) |
+| `app/main.py` | core | tạo `app`, include router: `api_openai`, `api_history`, `admin`, middleware `AuditMiddleware`, và `app.realtime.router` nếu import được (try/except ImportError → log cảnh báo); mount `ui/` tĩnh tại `/` (html=True) |
 | `app/config.py` | core | `ROOT`, `load_registry() -> Registry` đọc `engines.yaml` (đọc lại khi file đổi mtime) |
 | `app/registry.py` | core | `Engine` (dataclass theo manifest), `Registry.get(id)`, `Registry.resolve(model: str\|None, kind: "tts"\|"stt", realtime: bool=False) -> Engine` (alias `tts-fast`… và fallback), `Registry.health(engine) -> bool` (cache 2 s) |
 | `app/audio.py` | core | `decode_wav(bytes) -> (np.float32 mono, sr)` (PCM16/float32/extensible); `encode_wav(f32\|pcm16 bytes, sr) -> bytes`; `wav_stream_header(sr) -> bytes`; `resample(x, sr_in, sr_out)` (soxr); `to_pcm16(x) -> bytes`; `from_pcm16(bytes) -> f32`; `peak_normalize(x, peak=0.7)` |
@@ -19,6 +19,9 @@
 | `app/chunking.py` | core | `split_sentences(text, max_chars=200) -> list[str]` |
 | `app/services.py` | core | **API dùng chung** (bên dưới) |
 | `app/api_openai.py` | core | `/v1/models`, `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/voices*` |
+| `app/history.py` | core | kho SQLite + file của lịch sử chuyển đổi và nhật ký thao tác (`VV_DATA`); `store()`, `client_of()` |
+| `app/api_history.py` | core | `/v1/history*`, `/v1/audit`, tác vụ nền `async=true` (`spawn`, `accepted`), `purge_loop` (chạy trong lifespan) |
+| `app/audit.py` | core | middleware ASGI ghi nhật ký thao tác; endpoint gắn `request.state.audit = {ref, detail}` |
 | `app/admin.py` | core | `/health`, `/v1/engines`, start/stop, `/events` SSE (status, metrics, log, job), `/api/testset`, `/files/…`, supervisor tiến trình (port từ `hub/server.mjs`) |
 | `app/vad.py` | realtime | `Vad` (bên dưới) |
 | `app/realtime/__init__.py` (+ module con) | realtime | `router` có `WS /v1/realtime`; logic phiên, chế độ transcription/agent |
@@ -85,7 +88,7 @@ Silero VAD ONNX (`snakers4/silero-vad`, file `silero_vad.onnx`, tải vào `F:/t
 
 ## Đề nghị thay đổi
 - (core) `engines.yaml`: thêm trường tuỳ chọn `samples: <thư mục>` cho engine TTS (hiện admin đoán từ thư mục của `start`, riêng nghitts hard-code `wyoming/`).
-- (core) Worker STT chạy từ `workers/stt_serve.py` (bản chép của `hub/stt_serve.py`); `tests/conftest.py` có fixture autouse `env` chỉ áp dụng cho test core (test_api_openai, test_registry, test_chunking_audio, test_textnorm).
+- (core) Worker STT chạy từ `workers/stt_serve.py` (bản chép của `hub/stt_serve.py`); `tests/conftest.py` có fixture autouse `env` chỉ áp dụng cho test core (test_api_openai, test_history, test_registry, test_chunking_audio, test_textnorm).
 - (realtime) Phụ thuộc: không cần thêm gì ngoài danh sách có sẵn (`onnxruntime`, `soxr`, `numpy`, `httpx`, `uvicorn[standard]` kéo theo `websockets`). Test dùng `websockets` (đã có qua `uvicorn[standard]`).
 - (realtime) `Vad` có thêm (ngoài hợp đồng): `force_end()`, `trailing_silence_ms`, `now_ms()`, `backend`; sự kiện `("end", t, None)` = đoạn quá ngắn, bị bỏ. `api_openai` nếu dùng `Vad` cho `stream=true` cần bỏ qua `seg is None`.
 - (realtime) `session.py` gọi `app.services.stt/llm_stream/tts_stream` và `app.config.load_registry().resolve(...)` (lấy sample rate TTS cho `session.updated`); không đụng gì khác của core.

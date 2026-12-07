@@ -96,12 +96,55 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; border-top: 0; }
 .navlink:hover { border-color: var(--accent); }
 .opts { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--muted); margin-top: 8px; }
 .opts label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+.gender { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.gender label { padding: 3px 10px; cursor: pointer; }
+.gender input { position: absolute; opacity: 0; pointer-events: none; }
+.gender label:has(input:checked) { background: var(--accent); color: var(--accent-ink, #fff); }
 .opts input[type=number] { width: 70px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: inherit; }
 .tag.llm { color: #b8860b; }
 .job.cancelled .hint { text-decoration: line-through; }
+/* ---- lịch sử ---- */
+.hrow { border-top: 1px solid var(--line); padding: 10px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+.hrow:first-child { border-top: 0; }
+.hrow .head { grid-column: 1 / 3; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.hrow .head .acts { margin-left: auto; display: flex; gap: 6px; }
+.hrow .head a, .hrow .head button { font-size: 12px; padding: 2px 8px; }
+.hrow .io { font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.hrow .io .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.hrow audio { width: 100%; height: 32px; }
+@media (max-width: 700px) { .hrow { grid-template-columns: 1fr; } .hrow .head { grid-column: 1; } }
+.st-done { color: var(--ok); } .st-error { color: var(--err); } .st-cancelled { color: var(--muted); } .st-running, .st-queued { color: #b8860b; }
+a.btn { display: inline-block; text-decoration: none; background: var(--chip); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.filters select, .filters input { width: auto; padding: 5px 8px; font-size: 13px; }
+#auditBody td { font-size: 13px; }
+/* ---- busy: thanh tiến trình + chặn thao tác khi đang xử lý ---- */
+#busy { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding-top: 18vh;
+  background: color-mix(in srgb, var(--bg) 55%, transparent); cursor: progress; }
+#busy.hidden { display: none; }
+#busy .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; width: min(420px, 90vw);
+  box-shadow: 0 8px 30px rgb(0 0 0 / .18); cursor: default; }
+#busy .lbl { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 10px; }
+#busy .lbl b { font-weight: 600; } #busy .lbl span { color: var(--muted); white-space: nowrap; }
+#busy .track { height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; position: relative; }
+#busy .fill { height: 100%; width: 0; border-radius: 4px; background: var(--accent); transition: width .3s ease;
+  background-image: linear-gradient(45deg, rgb(255 255 255 / .25) 25%, transparent 25%, transparent 50%, rgb(255 255 255 / .25) 50%, rgb(255 255 255 / .25) 75%, transparent 75%);
+  background-size: 16px 16px; animation: stripes .8s linear infinite; }
+#busy .track.indet .fill { width: 35%; position: absolute; animation: indet 1.2s ease-in-out infinite, stripes .8s linear infinite; }
+#busy .row { display: flex; justify-content: flex-end; margin-top: 12px; }
+@keyframes stripes { to { background-position: 16px 0; } }
+@keyframes indet { 0% { left: -35%; } 100% { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { #busy .fill { animation: none !important; } #busy .track.indet .fill { left: 0; width: 100%; opacity: .5; } }
 </style>
 </head>
 <body>
+<div id="busy" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="busyText">
+  <div class="box">
+    <div class="lbl"><b id="busyText">Đang xử lý…</b><span id="busyCount"></span></div>
+    <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div>
+    <div class="row"><button class="btn" id="busyStop">Dừng</button></div>
+  </div>
+</div>
 <header><div class="bar">
   <h1>Viet Voice Lab</h1>
   <nav id="tabs">
@@ -109,6 +152,7 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; border-top: 0; }
     <button data-tab="stt">Nghe (STT)</button>
     <button data-tab="samples">Mẫu có sẵn</button>
     <button data-tab="monitor">Giám sát</button>
+    <button data-tab="history">Lịch sử</button>
     <a class="navlink" href="/realtime.html" title="Nhận dạng trực tiếp / voice agent">Realtime ↗</a>
   </nav>
   <span class="spacer"></span>
@@ -134,6 +178,12 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; border-top: 0; }
             <label title="stream_format=sse: phát từng câu ngay khi có, đo thời gian tới chunk đầu (TTFA)"><input type="checkbox" id="optStream"> Stream (phát dần)</label>
             <label title="normalize: đọc số, ngày, từ tiếng Anh…"><input type="checkbox" id="optNorm" checked> Chuẩn hoá văn bản</label>
             <label>Tốc độ <input type="number" id="optSpeed" min="0.5" max="2" step="0.1" value="1"></label>
+            <span title="Lọc danh sách giọng của mọi engine theo giới tính">Giọng
+              <span class="gender" role="radiogroup" aria-label="Giới tính giọng" id="genderPick">
+                <label><input type="radio" name="gender" value=""><span>Tất cả</span></label>
+                <label><input type="radio" name="gender" value="female"><span>Nữ</span></label>
+                <label><input type="radio" name="gender" value="male"><span>Nam</span></label>
+              </span></span>
           </div>
         </div>
         <div class="card">
@@ -204,6 +254,33 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; border-top: 0; }
     </div>
   </section>
 
+  <!-- Lịch sử -->
+  <section id="tab-history" class="hidden">
+    <div class="cols2">
+      <div class="card">
+        <div class="group" style="margin-top:0"><h2 style="margin:0">Lịch sử chuyển đổi</h2><span class="hint" id="histInfo"></span></div>
+        <div class="filters">
+          <select id="histKind"><option value="">TTS + STT</option><option value="tts">Đọc (TTS)</option><option value="stt">Nghe (STT)</option></select>
+          <select id="histStatus"><option value="">mọi trạng thái</option><option value="done">xong</option><option value="error">lỗi</option><option value="cancelled">đã huỷ</option><option value="running">đang chạy</option></select>
+          <input type="text" id="histQ" placeholder="Tìm văn bản, engine, giọng…" style="flex:1;min-width:140px">
+          <button class="btn" id="histReload">Làm mới</button>
+        </div>
+        <div id="histList" class="empty">Đang tải…</div>
+        <button class="btn hidden" id="histMore" style="width:100%;margin-top:8px">Tải thêm</button>
+      </div>
+      <div class="card">
+        <div class="group" style="margin-top:0"><h2 style="margin:0">Nhật ký thao tác</h2>
+          <span><select id="auditAction" style="width:auto"><option value="">mọi thao tác</option><option>tts</option><option>stt</option><option>engine.start</option><option>engine.stop</option><option>voice.create</option><option>voice.delete</option><option>history.cancel</option><option>history.delete</option><option>realtime</option></select>
+          <button class="btn" id="auditReload">Làm mới</button></span></div>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Lúc</th><th>Thao tác</th><th>Client</th><th class="num">Mã</th><th class="num">Thời gian</th></tr></thead>
+          <tbody id="auditBody"></tbody>
+        </table></div>
+        <button class="btn hidden" id="auditMore" style="width:100%;margin-top:8px">Tải thêm</button>
+      </div>
+    </div>
+  </section>
+
   <section id="tab-samples" class="hidden">
     <p class="hint">Các file wav các demo đã tạo sẵn, nghe được ngay cả khi server đang tắt.</p>
     <div class="grid" id="samples"></div>
@@ -239,8 +316,9 @@ $('#theme').onclick = () => {
 // ---------- tabs ----------
 function showTab(t) {
   for (const b of $('#tabs').children) if (b.dataset.tab) b.classList.toggle('on', b.dataset.tab === t);
-  for (const id of ['tts', 'stt', 'samples', 'monitor']) $('#tab-' + id).classList.toggle('hidden', id !== t);
+  for (const id of ['tts', 'stt', 'samples', 'monitor', 'history']) $('#tab-' + id).classList.toggle('hidden', id !== t);
   pref.set('tab', t);
+  if (t === 'history' && typeof loadHistory === 'function') { loadHistory(); loadAudit(); }
 }
 $('#tabs').onclick = (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); };
 showTab(pref.get('tab', 'tts'));
@@ -341,6 +419,28 @@ async function api(path, opts) {
   }
   return r;
 }
+// Tác vụ dài chạy kiểu async=true: POST trả 202 + id, rồi hỏi /v1/history/{id} tới khi xong.
+// Không request nào giữ kết nối lâu → không bị Cloudflare cắt sau ~100 s (lỗi 524).
+const sleep = (ms, signal) => new Promise((res, rej) => {
+  if (signal?.aborted) return rej(new DOMException('Aborted', 'AbortError'));
+  const t = setTimeout(res, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(t); rej(new DOMException('Aborted', 'AbortError')); }, { once: true });
+});
+async function runTask(path, opts, signal, onTick) {
+  const task = await (await api(path, { ...opts, signal })).json();
+  const cancel = () => fetch(`/v1/history/${encodeURIComponent(task.id)}/cancel`, { method: 'POST' }).catch(() => {});
+  signal?.addEventListener('abort', cancel, { once: true });
+  try {
+    for (let wait = 250; ; wait = Math.min(wait * 1.5, 2000)) {
+      await sleep(wait, signal);
+      const rec = await (await api(task.url, { signal })).json();
+      onTick?.(rec);
+      if (rec.status === 'done') return rec;
+      if (rec.status === 'error') throw new Error(rec.error || 'lỗi không rõ');
+      if (rec.status === 'cancelled') throw new DOMException('Đã huỷ', 'AbortError');
+    }
+  } finally { signal?.removeEventListener('abort', cancel); }
+}
 const ttsNote = (p) => [`${(p.sample_rate / 1000).toFixed(p.sample_rate % 1000 ? 2 : 0)} kHz`, p.license, p.rtf_cpu != null ? `RTF ~${p.rtf_cpu}` : '',
   p.realtime ? 'realtime' : 'không realtime', p.stream === 'native' ? 'stream gốc' : p.stream === 'sentence' ? 'stream theo câu' : '', p.clone ? 'clone giọng' : '']
   .filter(Boolean).join(' · ');
@@ -361,16 +461,44 @@ function applyStatus(s) {
     sig[k] = j; fn();
   }
 }
+// ---------- busy: thanh tiến trình, chặn thao tác (inert header + main) khi đang xử lý ----------
+const busy = {
+  start(text, total = 0, onStop = null) {
+    for (const el of document.querySelectorAll('body > header, body > main')) el.inert = true;
+    this.total = total; this.onStop = onStop;
+    $('#busyStop').classList.toggle('hidden', !onStop); $('#busyStop').disabled = false;
+    $('#busy').classList.remove('hidden'); this.step(0, text);
+    if (onStop) $('#busyStop').focus();
+  },
+  // done = số bước đã xong; bước đang chạy hiện thành nửa đoạn để thanh không đứng yên
+  step(done, text) {
+    if (text) $('#busyText').textContent = text;
+    const tr = $('#busy .track'), indet = !this.total;
+    tr.classList.toggle('indet', indet);
+    const pct = indet ? null : Math.min(100, ((done + (done < this.total ? 0.5 : 0)) / this.total) * 100);
+    $('#busy .fill').style.width = indet ? '' : pct + '%';
+    if (indet) tr.removeAttribute('aria-valuenow'); else tr.setAttribute('aria-valuenow', Math.round(pct));
+    $('#busyCount').textContent = indet ? '' : `${Math.min(done + 1, this.total)}/${this.total}`;
+  },
+  end() {
+    for (const el of document.querySelectorAll('body > header, body > main')) el.inert = false;
+    $('#busy').classList.add('hidden'); this.onStop = null;
+  },
+};
+$('#busyStop').onclick = () => { $('#busyStop').disabled = true; $('#busyText').textContent = 'Đang dừng…'; busy.onStop?.(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && busy.onStop && !$('#busy').classList.contains('hidden')) $('#busyStop').click(); });
+
 async function load() { applyStatus(await (await api('/v1/engines')).json()); }
 $('#refresh').onclick = load;
 const pending = new Set(); // ids being started by this viewer
 async function control(id, action, btn) {
   if (btn) btn.disabled = true;
+  busy.start(`${action === 'start' ? 'Đang bật' : 'Đang tắt'} ${id}…`);
   try {
     await api(`/v1/engines/${encodeURIComponent(id)}/${action}`, { method: 'POST' });
     if (action === 'start') pending.add(id);
     load().catch(() => {});
-  } catch (e) { alert(e.message); } finally { if (btn) btn.disabled = false; }
+  } catch (e) { busy.end(); alert(e.message); } finally { busy.end(); if (btn) btn.disabled = false; }
 }
 const srvState = (online, managed) => online ? 'on' : managed ? 'starting' : 'off';
 const STATE_TEXT = { on: 'đang chạy', starting: 'đang khởi động…', off: 'đang tắt' };
@@ -497,11 +625,20 @@ const ttsSel = new Set(pref.get('ttsSel', []));
 // ---- voice picker: list from GET /v1/voices?model=<id>, "Khác…" for a typed name ----
 const voiceCache = {}; // engine id -> {voices:[{id,label}], default}
 const CUSTOM = '__custom__';
+const GENDER_TEXT = { female: 'Nữ', male: 'Nam' };
+// Lọc theo giới tính: giọng chưa rõ giới tính vẫn hiện (không có cách phân loại) nhưng xếp cuối
+const byGender = (list) => {
+  const g = pref.get('voiceGender', '');
+  return g ? list.filter((v) => v.gender === g).concat(list.filter((v) => !v.gender)) : list;
+};
 async function fillVoices(p, sel, txt) {
-  const saved = pref.get('voice.' + p.id, '');
-  const render = (list, def, note) => {
+  let saved = pref.get('voice.' + p.id, '');
+  const render = (all, def, note) => {
+    const list = byGender(all);
+    // giọng đã chọn khác giới tính đang lọc → quay về mặc định
+    if (saved && all.some((v) => v.id === saved) && !list.some((v) => v.id === saved)) { saved = ''; pref.set('voice.' + p.id, ''); }
     const opts = [`<option value="">${esc(note || ('Mặc định' + (def ? ` (${def})` : '')))}</option>`]
-      .concat(list.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`))
+      .concat(list.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}${v.gender && !/ — (Nam|Nữ)\b/.test(v.label) ? ' — ' + GENDER_TEXT[v.gender] : ''}</option>`))
       .concat(`<option value="${CUSTOM}">Khác… (nhập tên)</option>`);
     sel.innerHTML = opts.join('');
     const known = !saved || list.some((v) => v.id === saved);
@@ -541,6 +678,8 @@ function renderTtsProviders() {
     el.append(row);
   }
 }
+$(`#genderPick input[value="${pref.get('voiceGender', '')}"]`).checked = true;
+$('#genderPick').onchange = (e) => { pref.set('voiceGender', e.target.value); renderTtsProviders(); };
 let ttsAbort = null;
 $('#ttsStop').onclick = () => ttsAbort?.abort();
 const fmtKhz = (r) => `${(r / 1000).toFixed(r % 1000 ? 2 : 0)} kHz`;
@@ -557,8 +696,10 @@ $('#ttsRun').onclick = async () => {
   const stream = $('#optStream').checked, normalize = $('#optNorm').checked, speed = Number($('#optSpeed').value) || 1;
   $('#ttsRun').disabled = true; $('#ttsStop').classList.remove('hidden');
   ttsAbort = new AbortController();
-  for (const p of chosen) {
+  busy.start('Đang đọc…', chosen.length, () => ttsAbort?.abort());
+  for (const [i, p] of chosen.entries()) {
     if (ttsAbort.signal.aborted) break;
+    busy.step(i, `Đang đọc bằng ${p.name}…`);
     const box = document.createElement('div'); box.className = 'result';
     box.innerHTML = `<div class="head"><b>${esc(p.name)}</b><span class="metrics">${stream ? 'đang stream…' : 'đang tổng hợp…'}</span></div>`;
     out.append(box);
@@ -567,12 +708,15 @@ $('#ttsRun').onclick = async () => {
     const t0 = performance.now(); let player = null;
     try {
       if (!stream) {
-        const r = await api('/v1/audio/speech', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ttsAbort.signal });
-        const ms = performance.now() - t0; const buf = await r.arrayBuffer();
+        const rec = await runTask('/v1/audio/speech', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...body, async: true }) }, ttsAbort.signal,
+          (x) => { metrics.textContent = `${x.status === 'queued' ? 'đang chờ' : 'đang tổng hợp'}… ${((performance.now() - t0) / 1000).toFixed(0)} s`; });
+        const buf = await (await api(rec.output_url, { signal: ttsAbort.signal })).arrayBuffer();
+        const ms = rec.ms ?? performance.now() - t0;
         const { dur, rate } = wavDuration(buf); const blob = new Blob([buf], { type: 'audio/wav' });
-        const eng = r.headers.get('x-engine');
+        const eng = rec.engine;
         metrics.textContent = `${(ms / 1000).toFixed(2)} s tổng hợp · audio ${dur.toFixed(2)} s · ${fmtKhz(rate)} · RTF ${dur ? (ms / 1000 / dur).toFixed(2) : '–'}`
-          + (r.headers.get('x-cached') === '1' ? ' · từ cache' : '') + (eng && eng !== p.id ? ` · chạy bằng ${eng} (dự phòng)` : '');
+          + (rec.meta?.cached ? ' · từ cache' : '') + (eng && eng !== p.id ? ` · chạy bằng ${eng} (dự phòng)` : '');
         const a = document.createElement('audio'); a.controls = true; a.src = URL.createObjectURL(blob); box.append(a);
         addSendToStt(box, blob, `TTS ${p.name}`, text);
       } else {
@@ -603,6 +747,7 @@ $('#ttsRun').onclick = async () => {
       metrics.innerHTML = e.name === 'AbortError' ? '<span class="hint">đã dừng</span>' : `<span class="err">${esc(e.message)}</span>`;
     }
   }
+  busy.end();
   ttsAbort = null; $('#ttsStop').classList.add('hidden'); $('#ttsRun').disabled = false;
 };
 
@@ -652,16 +797,23 @@ async function loadTestset() {
 const sttSel = new Set(pref.get('sttSel', []));
 function renderSttProviders() {
   const el = $('#sttProviders'); el.className = ''; el.innerHTML = '';
-  for (const [k, s] of Object.entries(state.workers)) {
+  // Chế độ container: engines.compose.yaml không có `workers` → dựng nhóm từ trường worker của engine
+  const groups = { ...state.workers };
+  for (const e of state.stt) {
+    const k = e.worker || e.container || 'stt';
+    if (!groups[k]) groups[k] = { port: e.port ?? (e.url || '').split(':').pop(), online: false, installed: false, container: true };
+    if (!state.workers[k] && e.online) groups[k].online = true;
+  }
+  for (const [k, s] of Object.entries(groups)) {
     const g = document.createElement('div'); g.className = 'group';
     const st = srvState(s.online, s.managed);
-    g.innerHTML = `<span><span class="dot ${st === 'on' ? 'on' : st === 'starting' ? 'wait' : ''}"></span>${esc(WORKER_LABEL[k] || k)} · :${s.port} · ${s.installed ? STATE_TEXT[st] : 'chưa cài venv'}</span>`;
+    g.innerHTML = `<span><span class="dot ${st === 'on' ? 'on' : st === 'starting' ? 'wait' : ''}"></span>${esc(WORKER_LABEL[k] || k)} · :${s.port} · ${s.installed || s.container ? STATE_TEXT[st] : 'chưa cài venv'}</span>`;
     if (s.installed) {
       const b = document.createElement('button'); b.className = 'btn'; b.textContent = st === 'off' ? 'Bật' : 'Tắt';
       b.onclick = () => control(k, st === 'off' ? 'start' : 'stop', b); g.append(b);
     }
     el.append(g);
-    for (const e of state.stt.filter((x) => x.worker === k)) {
+    for (const e of state.stt.filter((x) => (x.worker || x.container || 'stt') === k)) {
       const row = document.createElement('label'); row.className = 'prov'; row.style.cursor = 'pointer';
       row.innerHTML = `<input type="checkbox" ${sttSel.has(e.id) ? 'checked' : ''} ${e.online ? '' : 'disabled'}>
         <span>${esc(e.name)}</span><span class="hint">${e.loaded ? 'đã nạp' : ''}</span>`;
@@ -679,7 +831,11 @@ $('#sttRun').onclick = async () => {
   const ref = $('#sttRef').value.trim(), stream = $('#optSttStream').checked;
   if (ref) out.innerHTML = `<div class="ref">Câu chuẩn: ${esc(ref)}</div>`;
   $('#sttRun').disabled = true;
-  for (const e of chosen) {
+  const ac = new AbortController();
+  busy.start('Đang nhận dạng…', chosen.length, () => ac.abort());
+  for (const [i, e] of chosen.entries()) {
+    if (ac.signal.aborted) break;
+    busy.step(i, `Đang nhận dạng bằng ${e.name}…`);
     const box = document.createElement('div'); box.className = 'result';
     box.innerHTML = `<div class="head"><b>${esc(e.name)}</b><span class="metrics">đang nhận dạng…</span></div>`;
     out.append(box);
@@ -690,10 +846,12 @@ $('#sttRun').onclick = async () => {
       fd.append('response_format', 'verbose_json'); if (stream) fd.append('stream', 'true');
       const t0 = performance.now(); let text = '', info = {};
       if (!stream) {
-        const r = await (await api('/v1/audio/transcriptions', { method: 'POST', body: fd })).json();
-        text = r.text; info = { ms: r.ms, dur: r.duration, engine: r.engine };
+        fd.append('async', 'true');
+        const rec = await runTask('/v1/audio/transcriptions', { method: 'POST', body: fd }, ac.signal,
+          (x) => { metrics.textContent = `${x.status === 'queued' ? 'đang chờ' : 'đang nhận dạng'}… ${((performance.now() - t0) / 1000).toFixed(0)} s`; });
+        text = rec.output_text || ''; info = { ms: rec.ms, dur: rec.audio_s, engine: rec.engine };
       } else {
-        const r = await api('/v1/audio/transcriptions', { method: 'POST', body: fd });
+        const r = await api('/v1/audio/transcriptions', { method: 'POST', body: fd, signal: ac.signal });
         let first = null;
         for await (const ev of sseEvents(r)) {
           if (ev.event === 'transcript.text.delta') { text += ev.data.delta; t.textContent = text; first ??= performance.now() - t0; metrics.textContent = `đoạn đầu sau ${first.toFixed(0)} ms…`; }
@@ -707,8 +865,9 @@ $('#sttRun').onclick = async () => {
         + (info.first != null ? ` · đoạn đầu ${info.first.toFixed(0)} ms` : '')
         + (info.engine && info.engine !== e.id ? ` · chạy bằng ${info.engine} (dự phòng)` : '') + (w ? ` · WER ${(w.wer * 100).toFixed(1)} %` : '');
       t.innerHTML = w ? w.diff : esc(text);
-    } catch (err) { metrics.innerHTML = `<span class="err">${esc(err.message)}</span>`; }
+    } catch (err) { metrics.innerHTML = err.name === 'AbortError' ? '<span class="hint">đã dừng</span>' : `<span class="err">${esc(err.message)}</span>`; }
   }
+  busy.end();
   $('#sttRun').disabled = false;
 };
 
@@ -727,8 +886,71 @@ function renderSamples() {
   }
 }
 
-$('#startAll').onclick = (e) => { const b = e.target; b.disabled = true; api('/v1/engines/all/start', { method: 'POST' }).catch((x) => alert(x.message)).finally(() => { b.disabled = false; load().catch(() => {}); }); };
-$('#stopAll').onclick = (e) => { if (!confirm('Tắt mọi server TTS/STT?')) return; const b = e.target; b.disabled = true; api('/v1/engines/all/stop', { method: 'POST' }).catch((x) => alert(x.message)).finally(() => { b.disabled = false; load().catch(() => {}); }); };
+// ---------- lịch sử chuyển đổi + nhật ký thao tác ----------
+const ST_TEXT = { done: 'xong', error: 'lỗi', cancelled: 'đã huỷ', running: 'đang chạy', queued: 'đang chờ' };
+const MODE_TEXT = { sync: 'gọi thường', async: 'nền', sse: 'stream SSE', audio: 'stream audio' };
+const fmtTime = (ts) => new Date(ts * 1000).toLocaleString('vi-VN', { hour12: false });
+const hist = { before: null };
+function histRow(r) {
+  const el = document.createElement('div'); el.className = 'hrow';
+  const tts = r.kind === 'tts';
+  const facts = [r.engine || r.model || '', r.voice ? 'giọng ' + r.voice : '', MODE_TEXT[r.mode] || r.mode || '',
+    r.audio_s ? `audio ${Number(r.audio_s).toFixed(1)} s` : '', r.ms != null ? `${(r.ms / 1000).toFixed(1)} s xử lý` : '', r.client || ''].filter(Boolean);
+  const link = (u, t) => u ? `<a class="btn" href="${esc(u)}?download=true">${t}</a>` : '';
+  el.innerHTML = `<div class="head"><span class="tag ${tts ? 'tts' : 'stt'}">${tts ? 'TTS' : 'STT'}</span>
+      <span>${esc(fmtTime(r.ts))}</span><b class="st-${esc(r.status)}">${esc(ST_TEXT[r.status] || r.status)}</b><span>${esc(facts.join(' · '))}</span>
+      <span class="acts">${link(r.input_url, 'Tải đầu vào')}${link(r.output_url, 'Tải kết quả')}<button class="btn" data-del>Xoá</button></span></div>
+    <div class="io"><div class="lbl">Đầu vào</div>${tts ? esc(r.input_text || '') : (r.input_url ? `<audio controls preload="none" src="${esc(r.input_url)}"></audio><div class="hint">${esc(r.input_text || '')}</div>` : esc(r.input_text || ''))}</div>
+    <div class="io"><div class="lbl">Kết quả</div>${r.error ? `<span class="err">${esc(r.error)}</span>` : ''}
+      ${tts ? (r.output_url ? `<audio controls preload="none" src="${esc(r.output_url)}"></audio>` : '') : esc(r.output_text || '')}</div>`;
+  el.querySelector('[data-del]').onclick = async () => {
+    if (!confirm('Xoá bản ghi này cùng file đầu vào/kết quả?')) return;
+    try { await api(r.url, { method: 'DELETE' }); el.remove(); } catch (e) { alert(e.message); }
+  };
+  return el;
+}
+async function loadHistory(more = false) {
+  const box = $('#histList');
+  const q = new URLSearchParams({ limit: 30 });
+  for (const [k, id] of [['kind', '#histKind'], ['status', '#histStatus'], ['q', '#histQ']]) if ($(id).value.trim()) q.set(k, $(id).value.trim());
+  if (more && hist.before) q.set('before', hist.before);
+  try {
+    const j = await (await api('/v1/history?' + q)).json();
+    if (!more) { box.innerHTML = ''; box.className = ''; }
+    for (const r of j.data) box.append(histRow(r));
+    if (!box.children.length) { box.className = 'empty'; box.textContent = j.enabled ? 'Chưa có bản ghi.' : 'Lịch sử đang tắt (VV_HISTORY=0).'; }
+    hist.before = j.next_before; $('#histMore').classList.toggle('hidden', !j.next_before);
+    $('#histInfo').textContent = j.keep_days > 0 ? `giữ ${j.keep_days} ngày` : 'giữ mãi';
+  } catch (e) { box.className = 'empty'; box.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+const audit = { before: null };
+async function loadAudit(more = false) {
+  const q = new URLSearchParams({ limit: 50 });
+  if ($('#auditAction').value) q.set('action', $('#auditAction').value);
+  if (more && audit.before) q.set('before', audit.before);
+  try {
+    const j = await (await api('/v1/audit?' + q)).json();
+    if (!more) $('#auditBody').innerHTML = '';
+    for (const a of j.data) {
+      let detail = ''; try { const d = a.detail ? JSON.parse(a.detail) : null; if (d) detail = Object.entries(d).filter(([, v]) => v != null && v !== '').map(([k, v]) => `${k}=${v}`).join(' · '); } catch {}
+      $('#auditBody').insertAdjacentHTML('beforeend', `<tr><td style="white-space:nowrap">${esc(fmtTime(a.ts))}</td>
+        <td><b>${esc(a.action)}</b><div class="hint">${esc(a.method)} ${esc(a.path)}${detail ? ' · ' + esc(detail) : ''}</div></td>
+        <td title="${esc(a.ua || '')}">${esc(a.client || '')}</td><td class="num ${a.status >= 400 ? 'err' : ''}">${esc(a.status ?? '')}</td>
+        <td class="num">${a.ms != null ? (a.ms >= 1000 ? (a.ms / 1000).toFixed(1) + ' s' : a.ms + ' ms') : ''}</td></tr>`);
+    }
+    if (!$('#auditBody').children.length) $('#auditBody').innerHTML = '<tr><td colspan="5" class="empty">Chưa có thao tác nào.</td></tr>';
+    audit.before = j.next_before; $('#auditMore').classList.toggle('hidden', !j.next_before);
+  } catch (e) { $('#auditBody').innerHTML = `<tr><td colspan="5" class="err">${esc(e.message)}</td></tr>`; }
+}
+let histT = null;
+$('#histQ').oninput = () => { clearTimeout(histT); histT = setTimeout(() => loadHistory(), 300); };
+$('#histKind').onchange = $('#histStatus').onchange = $('#histReload').onclick = () => loadHistory();
+$('#histMore').onclick = () => loadHistory(true);
+$('#auditAction').onchange = $('#auditReload').onclick = () => loadAudit();
+$('#auditMore').onclick = () => loadAudit(true);
+
+$('#startAll').onclick = (e) => { const b = e.target; b.disabled = true; busy.start('Đang bật tất cả server…'); api('/v1/engines/all/start', { method: 'POST' }).catch((x) => alert(x.message)).finally(() => { busy.end(); b.disabled = false; load().catch(() => {}); }); };
+$('#stopAll').onclick = (e) => { if (!confirm('Tắt mọi server TTS/STT?')) return; const b = e.target; b.disabled = true; busy.start('Đang tắt tất cả server…'); api('/v1/engines/all/stop', { method: 'POST' }).catch((x) => alert(x.message)).finally(() => { busy.end(); b.disabled = false; load().catch(() => {}); }); };
 $('#logSrc').onchange = () => { const v = $('#logSrc').value; for (const d of $('#logBox').children) d.hidden = v && d.dataset.src !== v; };
 $('#logClear').onclick = () => { $('#logBox').innerHTML = ''; };
 setInterval(updateServerMetrics, 1000); // uptime ticks between metric events

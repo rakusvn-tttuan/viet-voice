@@ -31,6 +31,7 @@ services:
       - ./engines.compose.yaml:/srv/vv/engines.yaml:ro
       - gw-voices:/srv/vv/voices
       - gw-cache:/srv/vv/.cache
+      - gw-data:/srv/vv/data          # lịch sử chuyển đổi, file vào/ra, nhật ký thao tác
     extra_hosts: ["host.docker.internal:host-gateway"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8700/health', timeout=5)"]
@@ -192,3 +193,4 @@ volumes:
   wy-gip-models:
   gw-voices:       # giọng clone của gateway
   gw-cache:        # cache TTS + silero VAD
+  gw-data:         # data/: viet-voice.db + files/ (VV_HISTORY_DAYS ngày)

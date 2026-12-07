@@ -56,9 +56,11 @@ STT worker (`hub/stt_serve.py` là bản mẫu):
 | Route | Ghi chú |
 |---|---|
 | `GET /v1/models` | engine + alias, kèm manifest trong `metadata` |
-| `POST /v1/audio/speech` | `{model, input, voice?, response_format: wav\|pcm, speed?, stream_format?: "audio"\|"sse", normalize?: true}`. Không có `stream_format` → trả nguyên file. `"audio"` → chunked body (wav header độ dài 0xFFFFFFFF rồi PCM; hoặc PCM thô khi `pcm`). `"sse"` → `event: speech.audio.delta` `{"type":"speech.audio.delta","audio":"<base64 pcm s16le>"}` … `speech.audio.done` `{"type":"speech.audio.done","usage":{…}}`. Header `X-Sample-Rate`. |
-| `POST /v1/audio/transcriptions` | multipart `file`, `model`, `language?`, `response_format: json\|text\|verbose_json`, `stream?: true` → SSE `transcript.text.delta` `{delta}` … `transcript.text.done` `{text}` (stream theo đoạn VAD với audio dài). |
+| `POST /v1/audio/speech` | `{model, input, voice?, response_format: wav\|pcm, speed?, stream_format?: "audio"\|"sse", normalize?: true, async?: false}`. `async: true` → `202 {id, status: "queued", url, output_url}`, kết quả lấy ở `/v1/history/{id}`. Không có `stream_format` → trả nguyên file. `"audio"` → chunked body (wav header độ dài 0xFFFFFFFF rồi PCM; hoặc PCM thô khi `pcm`). `"sse"` → `event: speech.audio.delta` `{"type":"speech.audio.delta","audio":"<base64 pcm s16le>"}` … `speech.audio.done` `{"type":"speech.audio.done","usage":{…}}`. Header `X-Sample-Rate`. |
+| `POST /v1/audio/transcriptions` | multipart `file`, `model`, `language?`, `response_format: json\|text\|verbose_json`, `stream?: true` → SSE `transcript.text.delta` `{delta}` … `transcript.text.done` `{text}` (stream theo đoạn VAD với audio dài). `async=true` → 202 như speech. |
 | `GET /v1/voices?model=` · `POST /v1/voices` · `DELETE /v1/voices/{id}` | thư viện giọng; giọng clone lưu trong `voices/` (wav mẫu + `voices.json`: id, engine, tên, người đồng ý, ngày, license) |
+| `GET /v1/history?kind=&status=&q=&before=&limit=` · `GET /v1/history/{id}` · `GET /v1/history/{id}/input\|output[?download=true]` · `POST /v1/history/{id}/cancel` · `DELETE /v1/history/{id}` | lịch sử chuyển đổi (mục 5a) |
+| `GET /v1/audit?action=&before=&limit=` | nhật ký thao tác (mục 5a) |
 | `WS /v1/realtime` | mục 4 |
 | `GET /health` · `GET /v1/engines` · `POST /v1/engines/{id}/start\|stop` · `GET /events` (SSE) | quản trị + realtime dashboard (port từ `hub/server.mjs`) |
 | `GET /` | UI (`ui/`) |
@@ -92,6 +94,12 @@ VAD: Silero VAD (ONNX, chạy CPU); không tải được thì rơi về VAD nă
 - Hàng đợi: mỗi engine 1 semaphore (CPU: 1 job), ưu tiên realtime > HTTP > batch.
 - Định tuyến dự phòng: engine yêu cầu offline/lỗi → engine cùng loại `realtime` nhanh nhất (header `X-Engine` cho biết engine thực chạy).
 - `VV_COMMERCIAL=1` → từ chối engine có license chứa `NC`.
+
+## 5a. Lịch sử, nhật ký thao tác, timeout Cloudflare
+- **Lịch sử chuyển đổi** (`app/history.py`): mỗi lượt `POST /v1/audio/speech` / `/v1/audio/transcriptions` (mọi chế độ: thường, async, SSE, stream audio) thành một bản ghi trong `VV_DATA/viet-voice.db` (mặc định `<repo>/data`, container: volume `gw-data`): `id, ts, kind, status (queued|running|done|error|cancelled), mode, model, engine, voice, input_text, output_text, audio_s, ms, error, client`. File lưu ở `VV_DATA/files/YYYY-MM-DD/<id>/` (`input.txt|input.<đuôi gốc>`, `output.wav|output.txt`; stream bị ngắt giữa chừng vẫn lưu phần đã có). Response có header `X-History-Id` (SSE: `history_id` trong sự kiện `done`). Realtime (`WS`) không ghi lịch sử.
+- **Nhật ký thao tác** (`app/audit.py`, middleware ASGI): mọi request POST/PUT/PATCH/DELETE và phiên WS → bảng `audit`: lúc, IP client (`CF-Connecting-IP` → `X-Forwarded-For` → địa chỉ kết nối), user-agent, method, path, `action` (`tts`, `stt`, `engine.start|stop`, `voice.create|delete`, `history.cancel|delete`, `realtime`), mã HTTP, thời gian, `ref` (id lịch sử), `detail`. GET không ghi.
+- Biến môi trường: `VV_DATA`, `VV_HISTORY=0` (tắt lịch sử; nhật ký vẫn ghi; `async` bị từ chối), `VV_HISTORY_DAYS` (mặc định 30, `0` = giữ mãi; nhật ký giữ gấp 3), `VV_KEEPALIVE_S` (mặc định 15).
+- **Timeout Cloudflare** (tunnel/proxy cắt khi origin im lặng ~100 s → 524): UI dùng `async=true` rồi hỏi `/v1/history/{id}`, không request nào giữ kết nối lâu. Với client gọi đồng bộ: SSE (speech/transcriptions) gửi comment `: ka` mỗi `VV_KEEPALIVE_S` giây kể cả trước chunk đầu (lỗi sau khi đã mở stream trả bằng `event: error`); transcriptions `json|verbose_json` chạy quá `VV_KEEPALIVE_S` thì trả 200 và đệm khoảng trắng đầu body tới khi có JSON (lỗi lúc đó nằm trong body `{"error":…}`, mã vẫn 200). `POST /v1/audio/speech` không stream và `response_format=text` không có keepalive: qua Cloudflare với văn bản dài hãy dùng `async=true` hoặc `stream_format`.
 
 ## 6. Container
 `containers/`: mỗi engine 1 Dockerfile (CPU), `gateway.Dockerfile`, `compose.yaml` với profile `lite` (gateway + nghitts + stt-onnx), `quality` (+ vieneu + stt-torch), `full` (+ vietvoice, viettts, kani, wyoming STT). Model nằm trong volume `models` (không đóng vào image; `--build-arg BAKE_MODELS=1` để đóng). CA công ty truyền bằng `--secret id=ca,src=<pem>` + `update-ca-certificates` — **không bao giờ tắt kiểm tra TLS**.

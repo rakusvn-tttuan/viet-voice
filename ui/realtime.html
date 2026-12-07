@@ -48,6 +48,8 @@ button:disabled { opacity: .5; cursor: default; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
 .seg input:checked + span { color: var(--accent-ink); }
 .seg label:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
+.seg.g3 { grid-template-columns: 1fr 1fr 1fr; margin-bottom: 6px; }
+.seg.g3 label { padding: 5px 6px; font-size: 13px; }
 .seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row > * { flex: none; }
@@ -129,7 +131,13 @@ th { color: var(--muted); font-weight: 600; font-size: 12px; border-top: 0; }
       <h2>Engine</h2>
       <label class="f" for="stt">Nhận dạng (STT)</label><select id="stt"></select>
       <label class="f" for="tts">Giọng đọc (TTS)</label><select id="tts"></select>
-      <label class="f" for="voice">Giọng</label><select id="voice"></select>
+      <label class="f" for="voice">Giọng</label>
+      <div class="seg g3" role="radiogroup" aria-label="Giới tính giọng" id="genderPick">
+        <label><input type="radio" name="gender" value=""><span>Tất cả</span></label>
+        <label><input type="radio" name="gender" value="female"><span>Nữ</span></label>
+        <label><input type="radio" name="gender" value="male"><span>Nam</span></label>
+      </div>
+      <select id="voice"></select>
       <label class="f" for="llm">Mô hình LLM (để trống = mặc định)</label><input type="text" id="llm" placeholder="qwen3-asmcmp:latest">
       <label class="f" for="instr">Chỉ dẫn cho agent (để trống = mặc định)</label><textarea id="instr" placeholder="Bạn là trợ lý giọng nói tiếng Việt…"></textarea>
       <label class="f" for="sil">Im lặng để chốt câu (ms)</label><input type="number" id="sil" value="600" min="200" max="3000" step="100">
@@ -212,9 +220,18 @@ async function loadVoices() {
   sel.innerHTML = '<option value="">Giọng mặc định</option>';
   try {
     const r = await getJson('/v1/voices' + (model ? '?model=' + encodeURIComponent(model) : ''));
-    const arr = Array.isArray(r) ? r : (r.data || r.voices || []);
-    for (const v of arr) { const id = typeof v === 'string' ? v : v.id; const lab = typeof v === 'string' ? v : (v.label || v.name || v.id); sel.insertAdjacentHTML('beforeend', `<option value="${esc(id)}">${esc(lab)}</option>`); }
-    const saved = pref.get('voice', ''); if ([...sel.options].some((o) => o.value === saved)) sel.value = saved;
+    const all = (Array.isArray(r) ? r : (r.data || r.voices || [])).map((v) => typeof v === 'string' ? { id: v, label: v } : v);
+    // lọc theo giới tính; giọng chưa rõ giới tính vẫn hiện, xếp cuối
+    const g = pref.get('voiceGender', '');
+    const arr = g ? all.filter((v) => v.gender === g).concat(all.filter((v) => !v.gender)) : all;
+    for (const v of arr) {
+      let lab = v.label || v.name || v.id;
+      if (v.gender && !/ — (Nam|Nữ)\b/.test(lab)) lab += ' — ' + (v.gender === 'female' ? 'Nữ' : 'Nam');
+      sel.insertAdjacentHTML('beforeend', `<option value="${esc(v.id)}">${esc(lab)}</option>`);
+    }
+    const saved = pref.get('voice', '');
+    if ([...sel.options].some((o) => o.value === saved)) sel.value = saved;
+    else if (saved) { pref.set('voice', ''); pushConfig(); }   // giọng đã chọn bị lọc ra → về mặc định
   } catch (e) { log('Không tải được danh sách giọng: ' + e.message, true); }
 }
 async function loadTestset() {
@@ -265,6 +282,8 @@ function renderMode() {
     ? 'Nói xong, agent trả lời bằng giọng. Nói chen vào hoặc bấm "Ngắt" để dừng nó ngay.'
     : 'Nói là hiện chữ ngay. Đổi chế độ lúc nào cũng được, áp dụng từ lượt nói kế tiếp.';
 }
+$(`#genderPick input[value="${pref.get('voiceGender', '')}"]`).checked = true;
+$('#genderPick').onchange = async (e) => { pref.set('voiceGender', e.target.value); await loadVoices(); pushConfig(); };
 for (const id of ['stt', 'tts', 'voice']) $('#' + id).onchange = async () => {
   pref.set(id, $('#' + id).value);
   if (id === 'tts') await loadVoices();

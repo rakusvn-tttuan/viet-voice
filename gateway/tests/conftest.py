@@ -1,15 +1,23 @@
 """Fixture chung: registry giả + worker giả (respx) + thư mục cache/voices tạm."""
 from __future__ import annotations
 
+import atexit
 import io
 import json
 import math
+import os
+import shutil
+import tempfile
 import wave
 
 import httpx
 import numpy as np
 import pytest
 import respx
+
+if "VV_DATA" not in os.environ:          # lịch sử/nhật ký của test không ghi vào repo
+    os.environ["VV_DATA"] = tempfile.mkdtemp(prefix="vv-data-")
+    atexit.register(shutil.rmtree, os.environ["VV_DATA"], True)
 
 REGISTRY_YAML = """
 engines:
@@ -36,7 +44,7 @@ def make_wav(seconds: float = 0.3, sr: int = 22050, freq: float = 440.0) -> byte
     return b.getvalue()
 
 
-OWN_MODULES = {"test_api_openai", "test_registry", "test_chunking_audio", "test_textnorm"}   # test của gateway core
+OWN_MODULES = {"test_api_openai", "test_history", "test_registry", "test_chunking_audio", "test_textnorm"}   # test của gateway core
 
 
 @pytest.fixture(autouse=True)
@@ -44,18 +52,22 @@ def env(request, tmp_path, monkeypatch):
     if request.module.__name__.split(".")[-1] not in OWN_MODULES:      # test realtime/vad tự dựng môi trường (services giả)
         yield
         return
-    from app import api_openai, config, services
+    from app import api_openai, config, history, services
     reg = tmp_path / "engines.yaml"
     reg.write_text(REGISTRY_YAML, encoding="utf-8")
     monkeypatch.setattr(config, "REGISTRY_FILE", reg)
     monkeypatch.setattr(services, "TTS_CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(api_openai, "VOICES_DIR", tmp_path / "voices")
     monkeypatch.delenv("VV_COMMERCIAL", raising=False)
+    monkeypatch.delenv("VV_HISTORY", raising=False)
+    monkeypatch.setattr(history, "DATA_DIR", tmp_path / "data")
+    history.reset()
     config.reset_registry_cache()
     services._gates.clear()
     services._clients.clear()
     yield
     config.reset_registry_cache()
+    history.reset()
 
 
 class Workers:
