@@ -207,6 +207,10 @@ services:
 networks:
   dockerctl:
     internal: true
+    # subnet riêng nhỏ: máy có nhiều project compose có thể hết dải địa chỉ mặc định của Docker
+    ipam:
+      config:
+        - subnet: ${VV_DOCKERCTL_SUBNET:-10.250.20.0/28}
 
 volumes:
   models:          # HF_HOME / cache model của mọi worker Python (/models)
