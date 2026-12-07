@@ -44,7 +44,7 @@ def make_wav(seconds: float = 0.3, sr: int = 22050, freq: float = 440.0) -> byte
     return b.getvalue()
 
 
-OWN_MODULES = {"test_api_openai", "test_history", "test_registry", "test_chunking_audio", "test_textnorm"}   # test của gateway core
+OWN_MODULES = {"test_api_openai", "test_history", "test_containers", "test_settings", "test_registry", "test_chunking_audio", "test_textnorm"}   # test của gateway core
 
 
 @pytest.fixture(autouse=True)
@@ -60,6 +60,8 @@ def env(request, tmp_path, monkeypatch):
     monkeypatch.setattr(api_openai, "VOICES_DIR", tmp_path / "voices")
     monkeypatch.delenv("VV_COMMERCIAL", raising=False)
     monkeypatch.delenv("VV_HISTORY", raising=False)
+    for k in ("VV_ADMIN_TOKEN", "VV_LLM_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "VV_DOCKER_URL"):
+        monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(history, "DATA_DIR", tmp_path / "data")
     history.reset()
     config.reset_registry_cache()

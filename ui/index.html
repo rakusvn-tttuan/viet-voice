@@ -118,6 +118,16 @@ a.btn { display: inline-block; text-decoration: none; background: var(--chip); c
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
 .filters select, .filters input { width: auto; padding: 5px 8px; font-size: 13px; }
 #auditBody td { font-size: 13px; }
+/* ---- cài đặt ---- */
+.form { display: grid; grid-template-columns: 180px 1fr; gap: 8px 14px; align-items: center; font-size: 14px; }
+.form > label { color: var(--muted); }
+.form .full { grid-column: 1 / 3; }
+@media (max-width: 700px) { .form { grid-template-columns: 1fr; } .form .full { grid-column: 1; } }
+.form input[type=password] { width: 100%; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }
+.provbox { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-top: 10px; }
+.provbox.off { opacity: .55; }
+.provbox h3 { margin: 0 0 8px; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+#llmTestOut { margin-top: 10px; font-size: 14px; }
 /* ---- busy: thanh tiến trình + chặn thao tác khi đang xử lý ---- */
 #busy { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding-top: 18vh;
   background: color-mix(in srgb, var(--bg) 55%, transparent); cursor: progress; }
@@ -153,6 +163,7 @@ a.btn { display: inline-block; text-decoration: none; background: var(--chip); c
     <button data-tab="samples">Mẫu có sẵn</button>
     <button data-tab="monitor">Giám sát</button>
     <button data-tab="history">Lịch sử</button>
+    <button data-tab="settings">Cài đặt</button>
     <a class="navlink" href="/realtime.html" title="Nhận dạng trực tiếp / voice agent">Realtime ↗</a>
   </nav>
   <span class="spacer"></span>
@@ -281,6 +292,59 @@ a.btn { display: inline-block; text-decoration: none; background: var(--chip); c
     </div>
   </section>
 
+  <!-- Cài đặt -->
+  <section id="tab-settings" class="hidden">
+    <div class="card" style="max-width:820px">
+      <h2>LLM cho voice agent</h2>
+      <p class="hint" style="margin-top:0">Dùng ở trang Realtime (chế độ agent) và khi STT bật <code>postprocess=llm</code>. Khoá API lưu trên server (thư mục data, quyền 600), không bao giờ gửi lại trình duyệt; để trống ô khoá = giữ khoá cũ.</p>
+      <div class="form">
+        <label>Nhà cung cấp</label>
+        <span class="src" id="llmProvider" style="margin:0">
+          <label><input type="radio" name="llmprov" value="openai"><span>Tương thích OpenAI</span></label>
+          <label><input type="radio" name="llmprov" value="anthropic"><span>Anthropic (Claude)</span></label>
+        </span>
+        <label for="llmSystem">Lời dặn hệ thống</label>
+        <textarea id="llmSystem" style="min-height:64px" placeholder="(mặc định theo engines.yaml)"></textarea>
+      </div>
+      <div class="provbox" id="boxOpenai">
+        <h3>Tương thích OpenAI <span class="hint">Ollama, vLLM, LM Studio, OpenAI, OpenRouter…</span></h3>
+        <div class="form">
+          <label for="oaBase">Base URL</label><input type="text" id="oaBase" placeholder="">
+          <label for="oaModel">Model</label><input type="text" id="oaModel" placeholder="">
+          <label for="oaKey">API key / access token</label><span><input type="password" id="oaKey" autocomplete="off" placeholder="">
+            <span class="hint" id="oaKeyInfo"></span> <button class="btn hidden" id="oaKeyClear" type="button">Xoá khoá</button></span>
+        </div>
+      </div>
+      <div class="provbox" id="boxAnthropic">
+        <h3>Anthropic <span class="hint">Claude qua Messages API</span></h3>
+        <div class="form">
+          <label for="anModel">Model</label><span><input type="text" id="anModel" list="anModels" placeholder="claude-opus-5-5"><datalist id="anModels"></datalist></span>
+          <label>Xác thực bằng</label>
+          <span class="src" id="anAuth" style="margin:0">
+            <label><input type="radio" name="anauth" value="api_key"><span>API key</span></label>
+            <label><input type="radio" name="anauth" value="access_token"><span>Access token (OAuth)</span></label>
+          </span>
+          <label for="anKey" data-auth="api_key">API key</label><span data-auth="api_key"><input type="password" id="anKey" autocomplete="off" placeholder="sk-ant-api…">
+            <span class="hint" id="anKeyInfo"></span> <button class="btn hidden" id="anKeyClear" type="button">Xoá khoá</button></span>
+          <label for="anTok" data-auth="access_token">Access token</label><span data-auth="access_token"><input type="password" id="anTok" autocomplete="off" placeholder="gửi dạng Authorization: Bearer …">
+            <span class="hint" id="anTokInfo"></span> <button class="btn hidden" id="anTokClear" type="button">Xoá token</button>
+            <div class="hint">Access token OAuth thường hết hạn sau vài giờ (ví dụ lấy bằng <code>ant auth print-credentials --access-token</code>); hết hạn thì dán token mới.</div></span>
+          <label for="anEffort">Effort</label><span><select id="anEffort" style="width:auto"></select>
+            <span class="hint">thấp = trả lời nhanh hơn, hợp hội thoại giọng nói</span></span>
+          <label for="anBase">Base URL (tuỳ chọn)</label><input type="text" id="anBase" placeholder="https://api.anthropic.com">
+          <label for="anFallbacks">Dự phòng khi từ chối</label>
+          <label style="color:var(--ink)"><input type="checkbox" id="anFallbacks"> chạy lại trên model dự phòng nếu Claude từ chối trả lời</label>
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn primary" id="llmSave">Lưu</button>
+        <button class="btn" id="llmTest" title="Gửi một câu ngắn tới LLM đang dùng (tốn vài token)">Thử kết nối</button>
+        <span class="hint" id="llmEffective"></span>
+      </div>
+      <div id="llmTestOut"></div>
+    </div>
+  </section>
+
   <section id="tab-samples" class="hidden">
     <p class="hint">Các file wav các demo đã tạo sẵn, nghe được ngay cả khi server đang tắt.</p>
     <div class="grid" id="samples"></div>
@@ -316,9 +380,10 @@ $('#theme').onclick = () => {
 // ---------- tabs ----------
 function showTab(t) {
   for (const b of $('#tabs').children) if (b.dataset.tab) b.classList.toggle('on', b.dataset.tab === t);
-  for (const id of ['tts', 'stt', 'samples', 'monitor', 'history']) $('#tab-' + id).classList.toggle('hidden', id !== t);
+  for (const id of ['tts', 'stt', 'samples', 'monitor', 'history', 'settings']) $('#tab-' + id).classList.toggle('hidden', id !== t);
   pref.set('tab', t);
   if (t === 'history' && typeof loadHistory === 'function') { loadHistory(); loadAudit(); }
+  if (t === 'settings' && typeof loadSettings === 'function') loadSettings();
 }
 $('#tabs').onclick = (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); };
 showTab(pref.get('tab', 'tts'));
@@ -449,10 +514,13 @@ const sig = {};
 function applyStatus(s) {
   state = s;
   const parts = {
-    tts: [renderTtsProviders, s.tts.map((p) => [p.id, p.online, p.managed, p.startable])],
-    stt: [renderSttProviders, [s.workers, s.stt.map((e) => [e.id, e.online, e.loaded])]],
+    tts: [renderTtsProviders, s.tts.map((p) => [p.id, p.online, p.managed, p.startable, ctrSig(p.container)])],
+    stt: [renderSttProviders, [Object.entries(s.workers).map(([k, w]) => [k, w.online, w.managed, w.installed, w.loaded, ctrSig(w.container)]),
+      s.stt.map((e) => [e.id, e.online, e.loaded])]],
     samples: [renderSamples, s.tts.map((p) => p.sampleFiles)],
-    monitor: [renderServers, [s.tts.map((p) => [p.id, p.online, p.managed, p.since, p.startable]), s.workers, s.llm]],
+    monitor: [renderServers, [s.tts.map((p) => [p.id, p.online, p.managed, p.since, p.startable]),
+      Object.entries(s.workers).map(([k, w]) => [k, w.online, w.managed, w.since, w.installed, w.loaded]), s.llm,
+      Object.values(s.containers?.services || {}).map(ctrSig), s.containers?.error]],
   };
   for (const [k, [fn, data]] of Object.entries(parts)) {
     const j = JSON.stringify(data);
@@ -491,15 +559,35 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && busy.onS
 async function load() { applyStatus(await (await api('/v1/engines')).json()); }
 $('#refresh').onclick = load;
 const pending = new Set(); // ids being started by this viewer
+// Bật/tắt engine: gateway đặt VV_ADMIN_TOKEN thì cần mã quản trị (hỏi một lần, nhớ trong trình duyệt này)
+const adminPost = (path) => adminFetch(path, { method: 'POST' });
+async function adminFetch(path, opts = {}) {
+  for (let i = 0; i < 2; i++) {
+    const tok = pref.get('adminToken', '');
+    const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), ...(tok ? { 'x-admin-token': tok } : {}) } });
+    if (r.status === 401) {
+      const t = prompt('Nhập mã quản trị (VV_ADMIN_TOKEN):', '');
+      if (!t) throw new Error('Cần mã quản trị.');
+      pref.set('adminToken', t.trim()); continue;
+    }
+    if (!r.ok) { let m = r.statusText; try { m = (await r.json()).error?.message || m; } catch {} throw new Error(m); }
+    return r.json();
+  }
+  throw new Error('Mã quản trị không đúng.');
+}
 async function control(id, action, btn) {
   if (btn) btn.disabled = true;
   busy.start(`${action === 'start' ? 'Đang bật' : 'Đang tắt'} ${id}…`);
   try {
-    await api(`/v1/engines/${encodeURIComponent(id)}/${action}`, { method: 'POST' });
+    await adminPost(`/v1/engines/${encodeURIComponent(id)}/${action}`);
     if (action === 'start') pending.add(id);
     load().catch(() => {});
   } catch (e) { busy.end(); alert(e.message); } finally { busy.end(); if (btn) btn.disabled = false; }
 }
+// Container (chế độ docker compose): trạng thái gọn để so thay đổi, và nhãn hiển thị
+const ctrSig = (c) => c ? [c.service, c.exists, c.state, c.health] : null;
+const ctrText = (c) => !c ? '' : !c.exists ? 'chưa tạo container' : `container ${c.state}${c.health ? ` (${c.health})` : ''}`;
+const ctrState = (c) => c?.state !== 'running' ? 'off' : c.health === 'starting' || c.health === 'unhealthy' ? 'starting' : 'on';
 const srvState = (online, managed) => online ? 'on' : managed ? 'starting' : 'off';
 const STATE_TEXT = { on: 'đang chạy', starting: 'đang khởi động…', off: 'đang tắt' };
 
@@ -534,11 +622,14 @@ const fmtAge = (t) => { if (!t) return '–'; const s = Math.round((Date.now() -
 const WORKER_LABEL = { onnx: 'ONNX (sherpa-onnx)', torch: 'PyTorch (Whisper, ChunkFormer)', wyoming: 'Wyoming (Docker)' };
 function serverRows() {
   const rows = state.tts.map((p) => ({ key: `tts-${p.id}`, id: p.id, name: p.name, group: 'TTS', port: p.port,
-    st: srvState(p.online, p.managed), since: p.since, can: p.startable, engines: [p.id] }));
+    st: srvState(p.online, p.managed), since: p.since, can: p.startable, engines: [p.id], ctr: p.container }));
   for (const [k, s] of Object.entries(state.workers)) rows.push({ key: `stt-${k}`, id: k, name: WORKER_LABEL[k] || k,
     group: 'STT', port: s.port, st: srvState(s.online, s.managed), since: s.since, can: s.installed, loaded: s.loaded,
-    engines: state.stt.filter((e) => e.worker === k).map((e) => e.id) });
-  if (state.llm?.base_url) rows.push({ key: 'llm', id: 'llm', name: `LLM ${state.llm.model}`, group: 'LLM', port: state.llm.port,
+    engines: state.stt.filter((e) => e.worker === k).map((e) => e.id), ctr: s.container });
+  // container phụ trợ (engine phụ thuộc vào, ví dụ wyoming-zip cho NghiTTS) — không có engine riêng
+  for (const [k, c] of Object.entries(state.containers?.services || {})) if (!c.engine) rows.push({ key: `ctr-${k}`, id: k,
+    name: k, group: 'Phụ trợ', port: null, st: ctrState(c), since: c.since, can: c.exists, engines: [], ctr: c });
+  if (state.llm?.base_url) rows.push({ key: 'llm', id: 'llm', name: `LLM ${state.llm.provider === 'anthropic' ? 'Claude ' : ''}${state.llm.model}`, group: 'LLM', port: state.llm.port,
     st: state.llm.online ? 'on' : 'off', can: state.llm.startable, engines: [state.llm.model] });
   return rows;
 }
@@ -547,8 +638,9 @@ function renderServers() {
   for (const r of serverRows()) {
     const tr = document.createElement('tr'); tr.dataset.key = r.key; tr.dataset.port = r.port ?? '';
     tr.innerHTML = `<td>${r.group}</td><td><span class="dot ${r.st === 'on' ? 'on' : r.st === 'starting' ? 'wait' : ''}"></span>${esc(r.name)}`
-      + `${r.loaded?.length ? `<div class="hint">đã nạp: ${esc(r.loaded.join(', '))}</div>` : ''}</td>`
-      + `<td>${r.port ?? '–'}</td><td>${r.can ? STATE_TEXT[r.st] : '<span class="hint">chưa có script</span>'}</td>`
+      + `${r.loaded?.length ? `<div class="hint">đã nạp: ${esc(r.loaded.join(', '))}</div>` : ''}`
+      + `${r.ctr?.exists ? `<div class="hint">${esc(r.ctr.name || r.ctr.service)} · ${esc(r.ctr.status)}</div>` : ''}</td>`
+      + `<td>${r.port ?? '–'}</td><td>${r.can ? STATE_TEXT[r.st] : `<span class="hint">${r.ctr ? 'chưa tạo container' : 'chưa có script'}</span>`}</td>`
       + `<td class="num mem">–</td><td class="num age">–</td><td class="num jobs">0</td><td class="num rtf">–</td>`
       + `<td>${r.can ? `<button class="btn">${r.st === 'off' ? 'Bật' : 'Tắt'}</button>` : ''}</td>`;
     const b = tr.querySelector('button');
@@ -571,7 +663,9 @@ function updateServerMetrics() {
     tr.querySelector('.rtf').textContent = cnt ? (sum / cnt).toFixed(2) : '–';
   }
   const d = lastMetrics?.docker || {};
-  $('#dockerInfo').textContent = d.error ? d.error : Object.entries(d).map(([k, v]) => `${k}: ${v}`).join(' · ') || 'không có container wyoming/ollama';
+  $('#dockerInfo').textContent = state.containers?.enabled
+    ? (state.containers.error || 'Chế độ container: nút Bật/Tắt start/stop container qua docker-proxy. Container chưa tạo thì chạy docker compose --profile full up -d trong containers/.')
+    : d.error ? d.error : Object.entries(d).map(([k, v]) => `${k}: ${v}`).join(' · ') || 'không có container wyoming/ollama';
   const q = Object.entries(lastMetrics?.queues || {}).filter(([, v]) => v.running || v.waiting);
   $('#queueInfo').textContent = q.length ? 'Hàng đợi: ' + q.map(([u, v]) => `${u.replace('http://127.0.0.1:', ':')} chạy ${v.running}, chờ ${v.waiting}`).join(' · ') : 'Hàng đợi trống.';
 }
@@ -667,8 +761,8 @@ function renderTtsProviders() {
     row.innerHTML = `
       <input type="checkbox" ${ttsSel.has(p.id) ? 'checked' : ''} ${can ? '' : 'disabled'}>
       <span class="name"><span class="dot ${st === 'on' ? 'on' : st === 'starting' ? 'wait' : ''}"></span>${esc(p.name)}</span>
-      <span>${p.startable ? `<button class="btn">${st === 'off' ? 'Bật' : 'Tắt'}</button>` : '<span class="hint">chưa có script</span>'}</span>
-      <span class="note">${esc(ttsNote(p))}${st === 'on' ? '' : ' · ' + STATE_TEXT[st]}</span>
+      <span>${p.startable ? `<button class="btn">${st === 'off' ? 'Bật' : 'Tắt'}</button>` : `<span class="hint">${p.container ? 'chưa tạo container' : 'chưa có script'}</span>`}</span>
+      <span class="note">${esc(ttsNote(p))}${st === 'on' ? '' : ' · ' + STATE_TEXT[st]}${p.container ? ' · ' + esc(ctrText(p.container)) : ''}</span>
       <span class="voice"><select title="Giọng"></select><input type="text" class="hidden" placeholder="tên giọng"></span>`;
     const cb = row.querySelector('input[type=checkbox]');
     cb.onchange = () => { cb.checked ? ttsSel.add(p.id) : ttsSel.delete(p.id); pref.set('ttsSel', [...ttsSel]); };
@@ -801,13 +895,13 @@ function renderSttProviders() {
   const groups = { ...state.workers };
   for (const e of state.stt) {
     const k = e.worker || e.container || 'stt';
-    if (!groups[k]) groups[k] = { port: e.port ?? (e.url || '').split(':').pop(), online: false, installed: false, container: true };
+    if (!groups[k]) groups[k] = { port: e.port ?? (e.url || '').split(':').pop(), online: false, installed: false, container: { exists: false } };
     if (!state.workers[k] && e.online) groups[k].online = true;
   }
   for (const [k, s] of Object.entries(groups)) {
     const g = document.createElement('div'); g.className = 'group';
     const st = srvState(s.online, s.managed);
-    g.innerHTML = `<span><span class="dot ${st === 'on' ? 'on' : st === 'starting' ? 'wait' : ''}"></span>${esc(WORKER_LABEL[k] || k)} · :${s.port} · ${s.installed || s.container ? STATE_TEXT[st] : 'chưa cài venv'}</span>`;
+    g.innerHTML = `<span><span class="dot ${st === 'on' ? 'on' : st === 'starting' ? 'wait' : ''}"></span>${esc(WORKER_LABEL[k] || k)} · :${s.port} · ${s.installed ? STATE_TEXT[st] : s.container ? 'chưa tạo container' : 'chưa cài venv'}${s.container?.exists ? ' · ' + esc(ctrText(s.container)) : ''}</span>`;
     if (s.installed) {
       const b = document.createElement('button'); b.className = 'btn'; b.textContent = st === 'off' ? 'Bật' : 'Tắt';
       b.onclick = () => control(k, st === 'off' ? 'start' : 'stop', b); g.append(b);
@@ -949,8 +1043,93 @@ $('#histMore').onclick = () => loadHistory(true);
 $('#auditAction').onchange = $('#auditReload').onclick = () => loadAudit();
 $('#auditMore').onclick = () => loadAudit(true);
 
-$('#startAll').onclick = (e) => { const b = e.target; b.disabled = true; busy.start('Đang bật tất cả server…'); api('/v1/engines/all/start', { method: 'POST' }).catch((x) => alert(x.message)).finally(() => { busy.end(); b.disabled = false; load().catch(() => {}); }); };
-$('#stopAll').onclick = (e) => { if (!confirm('Tắt mọi server TTS/STT?')) return; const b = e.target; b.disabled = true; busy.start('Đang tắt tất cả server…'); api('/v1/engines/all/stop', { method: 'POST' }).catch((x) => alert(x.message)).finally(() => { busy.end(); b.disabled = false; load().catch(() => {}); }); };
+// ---------- cài đặt LLM ----------
+let llmSet = null;
+function keyInfo(k) {
+  return !k.api_key_set ? `chưa có khoá (có thể đặt biến môi trường ${k.api_key_env})`
+    : k.api_key_source === 'env' ? `đang dùng ${k.api_key_env} của server (${k.api_key_hint})` : `đã lưu ${k.api_key_hint}`;
+}
+function renderSettings() {
+  const l = llmSet.llm;
+  $(`#llmProvider input[value="${l.provider}"]`).checked = true;
+  $('#llmSystem').value = l.system; $('#llmSystem').placeholder = l.defaults.system || '(mặc định)';
+  $('#oaBase').value = l.openai.base_url; $('#oaBase').placeholder = l.defaults.openai_base_url;
+  $('#oaModel').value = l.openai.model; $('#oaModel').placeholder = l.defaults.openai_model;
+  $('#anModel').value = l.anthropic.model; $('#anModel').placeholder = l.defaults.anthropic_model;
+  $('#anBase').value = l.anthropic.base_url;
+  $('#anModels').innerHTML = l.choices.anthropic_models.map((m) => `<option value="${esc(m)}">`).join('');
+  $('#anEffort').innerHTML = l.choices.efforts.map((e) => `<option${e === l.anthropic.effort ? ' selected' : ''}>${esc(e)}</option>`).join('');
+  $('#anFallbacks').checked = l.anthropic.fallbacks;
+  $(`#anAuth input[value="${l.anthropic.auth}"]`).checked = true;
+  const t = l.anthropic.access_token;
+  $('#anTok').value = ''; $('#anTok').placeholder = t.api_key_set ? 'để trống = giữ token hiện tại' : 'gửi dạng Authorization: Bearer …';
+  $('#anTokInfo').textContent = keyInfo(t); $('#anTokClear').classList.toggle('hidden', t.api_key_source !== 'settings');
+  markAuth();
+  for (const [p, id] of [['openai', 'oa'], ['anthropic', 'an']]) {
+    $(`#${id}Key`).value = ''; $(`#${id}Key`).placeholder = l[p].api_key_set ? 'để trống = giữ khoá hiện tại' : (p === 'anthropic' ? 'sk-ant-…' : 'không cần với Ollama');
+    $(`#${id}KeyInfo`).textContent = keyInfo(l[p]);
+    $(`#${id}KeyClear`).classList.toggle('hidden', l[p].api_key_source !== 'settings');
+  }
+  $('#llmEffective').textContent = `Đang dùng: ${l.effective.provider} · ${l.effective.model} · ${l.effective.base_url}`;
+  markProvider();
+}
+function markProvider() {
+  const p = $('#llmProvider input:checked')?.value;
+  $('#boxOpenai').classList.toggle('off', p !== 'openai'); $('#boxAnthropic').classList.toggle('off', p !== 'anthropic');
+}
+$('#llmProvider').onchange = markProvider;
+function markAuth() {
+  const a = $('#anAuth input:checked')?.value || 'api_key';
+  for (const el of document.querySelectorAll('#boxAnthropic [data-auth]')) el.classList.toggle('hidden', el.dataset.auth !== a);
+}
+$('#anAuth').onchange = markAuth;
+$('#anTokClear').onclick = async () => {
+  if (!confirm('Xoá access token đã lưu?')) return;
+  try { await saveSettings({ anthropic: { auth_token: '' } }); } catch (e) { alert(e.message); }
+};
+async function loadSettings() {
+  try { llmSet = await adminFetch('/v1/settings', { method: 'GET' }); renderSettings(); }
+  catch (e) { $('#llmTestOut').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+}
+async function saveSettings(extra) {
+  const body = { llm: extra || {
+    provider: $('#llmProvider input:checked')?.value, system: $('#llmSystem').value,
+    openai: { base_url: $('#oaBase').value, model: $('#oaModel').value },
+    anthropic: { model: $('#anModel').value, base_url: $('#anBase').value, effort: $('#anEffort').value, fallbacks: $('#anFallbacks').checked,
+      auth: $('#anAuth input:checked')?.value || 'api_key' },
+  } };
+  if (!extra) { // ô khoá trống = giữ khoá cũ
+    if ($('#oaKey').value.trim()) body.llm.openai.api_key = $('#oaKey').value.trim();
+    if ($('#anKey').value.trim()) body.llm.anthropic.api_key = $('#anKey').value.trim();
+    if ($('#anTok').value.trim()) body.llm.anthropic.auth_token = $('#anTok').value.trim();
+  }
+  llmSet = await adminFetch('/v1/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  renderSettings(); load().catch(() => {});
+}
+$('#llmSave').onclick = async () => {
+  $('#llmSave').disabled = true;
+  try { await saveSettings(); $('#llmTestOut').innerHTML = '<span class="hint">Đã lưu.</span>'; }
+  catch (e) { $('#llmTestOut').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  finally { $('#llmSave').disabled = false; }
+};
+for (const [p, id] of [['openai', 'oa'], ['anthropic', 'an']]) $(`#${id}KeyClear`).onclick = async () => {
+  if (!confirm('Xoá khoá API đã lưu?')) return;
+  try { await saveSettings({ [p]: { api_key: '' } }); } catch (e) { alert(e.message); }
+};
+$('#llmTest').onclick = async () => {
+  const out = $('#llmTestOut'); $('#llmTest').disabled = true;
+  out.innerHTML = '<span class="hint">Đang gửi thử… (nhớ bấm Lưu trước nếu vừa sửa)</span>';
+  try {
+    const j = await adminFetch('/v1/settings/llm/test', { method: 'POST' });
+    out.innerHTML = j.ok
+      ? `<b class="st-done">OK</b> <span class="hint">${esc(j.provider)} · ${esc(j.model)} · chữ đầu sau ${j.ttfb_ms ?? '–'} ms · tổng ${j.ms} ms</span><div class="text">${esc(j.text)}</div>`
+      : `<b class="st-error">Lỗi</b> <span class="hint">${esc(j.provider)} · ${esc(j.model)}</span><div class="err">${esc(j.error || 'không có trả lời')}</div>`;
+  } catch (e) { out.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  finally { $('#llmTest').disabled = false; }
+};
+
+$('#startAll').onclick = (e) => { const b = e.target; b.disabled = true; busy.start('Đang bật tất cả server…'); adminPost('/v1/engines/all/start').catch((x) => alert(x.message)).finally(() => { busy.end(); b.disabled = false; load().catch(() => {}); }); };
+$('#stopAll').onclick = (e) => { if (!confirm('Tắt mọi server TTS/STT?')) return; const b = e.target; b.disabled = true; busy.start('Đang tắt tất cả server…'); adminPost('/v1/engines/all/stop').catch((x) => alert(x.message)).finally(() => { busy.end(); b.disabled = false; load().catch(() => {}); }); };
 $('#logSrc').onchange = () => { const v = $('#logSrc').value; for (const d of $('#logBox').children) d.hidden = v && d.dataset.src !== v; };
 $('#logClear').onclick = () => { $('#logBox').innerHTML = ''; };
 setInterval(updateServerMetrics, 1000); // uptime ticks between metric events

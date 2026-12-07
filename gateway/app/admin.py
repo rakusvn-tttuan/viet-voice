@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hmac
 import json
 import logging
 import os
@@ -24,7 +25,7 @@ import psutil
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
-from . import services
+from . import containers, services, settings
 from .config import BASH, LOGS_DIR, ROOT, TESTSET_DIR, load_registry
 from .errors import GatewayError
 from .events import bus
@@ -177,6 +178,33 @@ async def _worker_health(port: int) -> dict | None:
         return None
 
 
+_llm_probe: tuple[float, str, bool] | None = None
+
+
+async def _llm_online(full: dict) -> bool:
+    """openai: GET {base_url}/models (kèm key), cache 30 s — server từ xa không bị gọi mỗi nhịp 2 s.
+    anthropic: không gọi API, chỉ xem đã có key (Cài đặt hoặc ANTHROPIC_API_KEY)."""
+    global _llm_probe
+    if full["provider"] == "anthropic":
+        a = full["anthropic"]
+        if a.get("auth") == "access_token":
+            return bool(a.get("auth_token") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+        return bool(a.get("api_key") or os.environ.get("ANTHROPIC_API_KEY"))
+    o = full["openai"]
+    sig = f"{o.get('base_url')}|{bool(o.get('api_key'))}"
+    if _llm_probe and _llm_probe[1] == sig and time.monotonic() - _llm_probe[0] < 30:
+        return _llm_probe[2]
+    ok = False
+    try:
+        r = await services.client().get(o["base_url"].rstrip("/") + "/models", timeout=1.5,
+                                        headers={"Authorization": f"Bearer {o['api_key']}"} if o.get("api_key") else None)
+        ok = r.status_code == 200
+    except httpx.HTTPError:
+        pass
+    _llm_probe = (time.monotonic(), sig, ok)
+    return ok
+
+
 async def snapshot() -> dict:
     reg = load_registry()
     engines = reg.engines
@@ -184,13 +212,28 @@ async def snapshot() -> dict:
     on = {e.id: o for e, o in zip(engines, online)}
     wh = {k: await _worker_health(w["port"]) for k, w in reg.workers.items()}
 
+    ctr: dict[str, dict] = {}
+    ctr_error = None
+    if containers.enabled():
+        try:
+            ctr = await containers.list_services()
+        except (httpx.HTTPError, GatewayError) as ex:
+            ctr_error = f"không đọc được trạng thái container: {getattr(ex, 'message', None) or type(ex).__name__}"
+
+    def cinfo(e: Engine) -> dict | None:
+        return ctr.get(e.container) if e.container else None
+
     tts = []
     for e in reg.of_kind("tts"):
         key = f"tts-{e.id}"
         sd = _samples_dir(e)
-        tts.append({**e.manifest(), "port": _port_of(e.url), "online": on[e.id], "managed": sup.managed(key),
-                    "since": sup.since(key), "startable": _script_ok(e.start),
-                    "sampleDir": sd, "sampleFiles": list_wavs(sd) if sd else []})
+        c = cinfo(e)
+        tts.append({**e.manifest(), "port": _port_of(e.url), "online": on[e.id],
+                    # chế độ container: "managed" = container đang chạy (UI hiện "đang khởi động" khi chưa healthy)
+                    "managed": c["state"] == "running" if c else sup.managed(key),
+                    "since": c["since"] if c else sup.since(key),
+                    "startable": bool(c and c["exists"]) if c else _script_ok(e.start),
+                    "container": c, "sampleDir": sd, "sampleFiles": list_wavs(sd) if sd else []})
     stt = []
     for e in reg.of_kind("stt"):
         h = wh.get(e.worker or "")
@@ -203,17 +246,25 @@ async def snapshot() -> dict:
                       "loaded": (h or {}).get("loaded", []), "managed": sup.managed(f"stt-{k}"),
                       "since": sup.since(f"stt-{k}"), "installed": (ROOT / w["python"]).exists(),
                       "pre": w.get("pre")}
-    llm_cfg = reg.llm or {}
-    llm_online = False
-    if llm_cfg.get("base_url"):
-        try:
-            r = await services.client().get(llm_cfg["base_url"].rstrip("/") + "/models", timeout=1.5)
-            llm_online = r.status_code == 200
-        except httpx.HTTPError:
-            pass
-    llm = {**{k: v for k, v in llm_cfg.items() if k != "system"}, "online": llm_online,
-           "startable": bool(llm_cfg.get("start")), "port": _port_of(llm_cfg.get("base_url"))}
-    return {"tts": tts, "stt": stt, "workers": workers, "llm": llm}
+    for e in reg.of_kind("stt"):                     # chế độ container: mỗi container STT là một "worker"
+        c = cinfo(e)
+        if not c or (e.worker or e.container) in workers:
+            continue
+        k = e.worker or e.container
+        group = [x for x in reg.of_kind("stt") if (x.worker or x.container) == k]
+        workers[k] = {"port": _port_of(e.url), "engines": ",".join(x.engine or x.id for x in group),
+                      "online": any(on[x.id] for x in group), "loaded": [], "managed": c["state"] == "running",
+                      "since": c["since"], "installed": c["exists"], "container": c}
+    full = settings.llm_config()
+    prov = full["provider"]
+    cur = full[prov]
+    base_url = cur.get("base_url") or ("https://api.anthropic.com" if prov == "anthropic" else "")
+    llm = {"provider": prov, "model": cur.get("model"), "base_url": base_url, "online": await _llm_online(full),
+           "startable": prov == "openai" and bool(full.get("start")), "port": _port_of(base_url) if prov == "openai" else None,
+           "start": full.get("start") if prov == "openai" else None}
+    return {"tts": tts, "stt": stt, "workers": workers, "llm": llm,
+            "containers": {"enabled": containers.enabled(), "error": ctr_error, "services": ctr},
+            "admin_token": bool(os.environ.get("VV_ADMIN_TOKEN"))}
 
 
 @router.get("/health")
@@ -230,8 +281,16 @@ async def engines():
 
 
 async def _control(kind_id: str, action: str) -> dict:
-    """kind_id: id engine TTS | khoá worker STT | id engine STT (→ worker của nó) | 'llm'."""
+    """kind_id: id engine TTS | khoá worker STT | id engine STT (→ worker của nó) | tên service container | 'llm'."""
     reg = load_registry()
+    if containers.enabled() and kind_id != "llm":
+        svc = await containers.service_for(kind_id)
+        if svc:
+            res = await containers.control(svc, action)
+            for e in reg.engines:
+                if e.container == svc and action == "stop":
+                    reg.mark_down(e)
+            return res
     if kind_id == "llm":
         cfg = reg.llm or {}
         if action == "start":
@@ -272,10 +331,32 @@ async def _control(kind_id: str, action: str) -> dict:
     return sup.start(key, e.start, shell=True)
 
 
+def require_admin(request: Request) -> None:
+    """VV_ADMIN_TOKEN đặt → bật/tắt engine cần header `Authorization: Bearer <token>` (hoặc `X-Admin-Token`).
+    Gateway public qua Cloudflare: không đặt token thì ai mở được trang cũng tắt được engine."""
+    want = os.environ.get("VV_ADMIN_TOKEN", "")
+    if not want:
+        return
+    got = request.headers.get("x-admin-token") or request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    if not hmac.compare_digest(got.encode(), want.encode()):
+        raise GatewayError("cần mã quản trị (VV_ADMIN_TOKEN) để bật/tắt engine", 401, "admin_token_required")
+
+
 @router.post("/v1/engines/{engine_id}/{action}")
-async def engine_action(engine_id: str, action: str):
+async def engine_action(engine_id: str, action: str, request: Request):
     if action not in ("start", "stop"):
         raise GatewayError("action phải là start | stop", 400)
+    require_admin(request)
+    if engine_id == "all" and containers.enabled():
+        svcs = await containers.list_services(max_age=0)
+        done = []
+        for name, c in svcs.items():
+            if c["exists"] and (c["engine"] if action == "start" else True) and \
+                    (c["state"] != "running") == (action == "start"):
+                r = await containers.control(name, action)
+                done += r.get("started" if action == "start" else "stopped", [])
+        asyncio.create_task(_push_status())
+        return {("started" if action == "start" else "stopped"): sorted(set(done))}
     if engine_id == "all":
         reg = load_registry()
         done = []
@@ -366,6 +447,12 @@ _docker_state: dict = {}
 
 async def _docker() -> None:
     global _docker_state
+    if containers.enabled():
+        try:
+            _docker_state = {k: v["status"] for k, v in (await containers.list_services()).items()}
+        except (httpx.HTTPError, GatewayError) as e:
+            _docker_state = {"error": f"docker-proxy không phản hồi ({type(e).__name__})"}
+        return
     try:
         def run():
             return subprocess.run(["docker", "ps", "-a", "--filter", "name=wyoming", "--filter", "name=ollama",

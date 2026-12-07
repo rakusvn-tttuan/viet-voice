@@ -22,6 +22,8 @@ _ACTIONS = [
     ("POST", re.compile(r"^/v1/engines/[^/]+/stop$"), "engine.stop"),
     ("POST", re.compile(r"^/v1/history/[^/]+/cancel$"), "history.cancel"),
     ("DELETE", re.compile(r"^/v1/history/"), "history.delete"),
+    ("PUT", re.compile(r"^/v1/settings$"), "settings.update"),
+    ("POST", re.compile(r"^/v1/settings/llm/test$"), "settings.llm_test"),
     ("WS", re.compile(r"^/v1/realtime"), "realtime"),
 ]
 _SKIP = ("GET", "HEAD", "OPTIONS")

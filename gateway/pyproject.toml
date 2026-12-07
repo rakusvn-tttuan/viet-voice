@@ -13,6 +13,7 @@ dependencies = [
   "onnxruntime>=1.18",
   "python-multipart>=0.0.9",
   "psutil>=5.9",
+  "anthropic>=1.0",
 ]
 
 [dependency-groups]

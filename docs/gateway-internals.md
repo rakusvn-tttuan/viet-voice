@@ -19,6 +19,8 @@
 | `app/chunking.py` | core | `split_sentences(text, max_chars=200) -> list[str]` |
 | `app/services.py` | core | **API dùng chung** (bên dưới) |
 | `app/api_openai.py` | core | `/v1/models`, `/v1/audio/speech`, `/v1/audio/transcriptions`, `/v1/voices*` |
+| `app/containers.py` | core | start/stop container engine qua docker-proxy (`VV_DOCKER_URL`), danh sách cho phép = `container` của engine + phụ thuộc compose |
+| `app/settings.py` · `app/api_settings.py` | core | cài đặt LLM (provider openai/anthropic, khoá/access token) trong `VV_DATA/settings.json`; `/v1/settings*` |
 | `app/history.py` | core | kho SQLite + file của lịch sử chuyển đổi và nhật ký thao tác (`VV_DATA`); `store()`, `client_of()` |
 | `app/api_history.py` | core | `/v1/history*`, `/v1/audit`, tác vụ nền `async=true` (`spawn`, `accepted`), `purge_loop` (chạy trong lifespan) |
 | `app/audit.py` | core | middleware ASGI ghi nhật ký thao tác; endpoint gắn `request.state.audit = {ref, detail}` |
@@ -88,7 +90,7 @@ Silero VAD ONNX (`snakers4/silero-vad`, file `silero_vad.onnx`, tải vào `F:/t
 
 ## Đề nghị thay đổi
 - (core) `engines.yaml`: thêm trường tuỳ chọn `samples: <thư mục>` cho engine TTS (hiện admin đoán từ thư mục của `start`, riêng nghitts hard-code `wyoming/`).
-- (core) Worker STT chạy từ `workers/stt_serve.py` (bản chép của `hub/stt_serve.py`); `tests/conftest.py` có fixture autouse `env` chỉ áp dụng cho test core (test_api_openai, test_history, test_registry, test_chunking_audio, test_textnorm).
+- (core) Worker STT chạy từ `workers/stt_serve.py` (bản chép của `hub/stt_serve.py`); `tests/conftest.py` có fixture autouse `env` chỉ áp dụng cho test core (test_api_openai, test_history, test_containers, test_settings, test_registry, test_chunking_audio, test_textnorm).
 - (realtime) Phụ thuộc: không cần thêm gì ngoài danh sách có sẵn (`onnxruntime`, `soxr`, `numpy`, `httpx`, `uvicorn[standard]` kéo theo `websockets`). Test dùng `websockets` (đã có qua `uvicorn[standard]`).
 - (realtime) `Vad` có thêm (ngoài hợp đồng): `force_end()`, `trailing_silence_ms`, `now_ms()`, `backend`; sự kiện `("end", t, None)` = đoạn quá ngắn, bị bỏ. `api_openai` nếu dùng `Vad` cho `stream=true` cần bỏ qua `seg is None`.
 - (realtime) `session.py` gọi `app.services.stt/llm_stream/tts_stream` và `app.config.load_registry().resolve(...)` (lấy sample rate TTS cho `session.updated`); không đụng gì khác của core.

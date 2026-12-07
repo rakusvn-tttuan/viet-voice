@@ -61,8 +61,9 @@ STT worker (`hub/stt_serve.py` là bản mẫu):
 | `GET /v1/voices?model=` · `POST /v1/voices` · `DELETE /v1/voices/{id}` | thư viện giọng; giọng clone lưu trong `voices/` (wav mẫu + `voices.json`: id, engine, tên, người đồng ý, ngày, license) |
 | `GET /v1/history?kind=&status=&q=&before=&limit=` · `GET /v1/history/{id}` · `GET /v1/history/{id}/input\|output[?download=true]` · `POST /v1/history/{id}/cancel` · `DELETE /v1/history/{id}` | lịch sử chuyển đổi (mục 5a) |
 | `GET /v1/audit?action=&before=&limit=` | nhật ký thao tác (mục 5a) |
+| `GET /v1/settings` · `PUT /v1/settings` · `POST /v1/settings/llm/test` | cài đặt LLM (mục 5b); cần mã quản trị khi đặt `VV_ADMIN_TOKEN` |
 | `WS /v1/realtime` | mục 4 |
-| `GET /health` · `GET /v1/engines` · `POST /v1/engines/{id}/start\|stop` · `GET /events` (SSE) | quản trị + realtime dashboard (port từ `hub/server.mjs`) |
+| `GET /health` · `GET /v1/engines` · `POST /v1/engines/{id}/start\|stop` · `GET /events` (SSE) | quản trị + realtime dashboard (port từ `hub/server.mjs`). `{id}`: id engine, tên worker STT, tên service container, `all`, `llm`. Chế độ container: start/stop container (mục 6). `VV_ADMIN_TOKEN` đặt → start/stop cần `Authorization: Bearer <token>` hoặc `X-Admin-Token`. |
 | `GET /` | UI (`ui/`) |
 
 Lỗi theo dạng OpenAI: `{"error":{"message","type","code"}}`.
@@ -101,8 +102,17 @@ VAD: Silero VAD (ONNX, chạy CPU); không tải được thì rơi về VAD nă
 - Biến môi trường: `VV_DATA`, `VV_HISTORY=0` (tắt lịch sử; nhật ký vẫn ghi; `async` bị từ chối), `VV_HISTORY_DAYS` (mặc định 30, `0` = giữ mãi; nhật ký giữ gấp 3), `VV_KEEPALIVE_S` (mặc định 15).
 - **Timeout Cloudflare** (tunnel/proxy cắt khi origin im lặng ~100 s → 524): UI dùng `async=true` rồi hỏi `/v1/history/{id}`, không request nào giữ kết nối lâu. Với client gọi đồng bộ: SSE (speech/transcriptions) gửi comment `: ka` mỗi `VV_KEEPALIVE_S` giây kể cả trước chunk đầu (lỗi sau khi đã mở stream trả bằng `event: error`); transcriptions `json|verbose_json` chạy quá `VV_KEEPALIVE_S` thì trả 200 và đệm khoảng trắng đầu body tới khi có JSON (lỗi lúc đó nằm trong body `{"error":…}`, mã vẫn 200). `POST /v1/audio/speech` không stream và `response_format=text` không có keepalive: qua Cloudflare với văn bản dài hãy dùng `async=true` hoặc `stream_format`.
 
+## 5b. LLM: OpenAI-compatible hoặc Anthropic (Claude)
+`app/settings.py`, lưu ở `VV_DATA/settings.json` (quyền 600), sửa ở tab **Cài đặt** của UI. Khoá/token không bao giờ trả ra API (chỉ 4 ký tự cuối + nguồn) và không ghi vào nhật ký thao tác (chỉ tên trường).
+- `provider: openai` — server tương thích OpenAI (`/chat/completions` stream). `base_url`, `model` trống = theo `engines.yaml` `llm:`. `api_key` (API key hoặc access token, gửi `Authorization: Bearer`) trống = `VV_LLM_API_KEY`.
+- `provider: anthropic` — Claude qua Messages API (SDK `anthropic`, stream). `model` mặc định `claude-opus-5-5`; `auth: api_key | access_token`: `api_key` (trống = `ANTHROPIC_API_KEY`) hoặc `auth_token` = access token OAuth gửi `Authorization: Bearer` (trống = `ANTHROPIC_AUTH_TOKEN`); access token thường hết hạn sau vài giờ. `effort` mặc định `low` (voice agent cần trả lời nhanh), `max_tokens` tối thiểu 2048 vì thinking tính vào đó. `fallbacks: true` (mặc định) bật server-side fallback (`server-side-fallback-2026-07-01`, `fallbacks: "default"`) cho model hỗ trợ khi Claude từ chối trả lời.
+- `system` trống = theo `engines.yaml`. `llm_model` của phiên realtime đè `model` của provider đang chọn.
+- `GET /v1/engines` → `llm: {provider, model, base_url, online}`; anthropic `online` = đã có khoá/token (không gọi API mỗi nhịp), openai kiểm `GET {base_url}/models`, cache 30 s.
+
 ## 6. Container
 `containers/`: mỗi engine 1 Dockerfile (CPU), `gateway.Dockerfile`, `compose.yaml` với profile `lite` (gateway + nghitts + stt-onnx), `quality` (+ vieneu + stt-torch), `full` (+ vietvoice, viettts, kani, wyoming STT). Model nằm trong volume `models` (không đóng vào image; `--build-arg BAKE_MODELS=1` để đóng). CA công ty truyền bằng `--secret id=ca,src=<pem>` + `update-ca-certificates` — **không bao giờ tắt kiểm tra TLS**.
+
+**Bật/tắt container từ UI** (`app/containers.py`): gateway có `VV_DOCKER_URL=http://docker-proxy:2375` thì `POST /v1/engines/{id}/start|stop` start/stop container compose của engine (trường `container` trong `engines.compose.yaml`), bật trước các service nó phụ thuộc (nhãn `com.docker.compose.depends_on`, không chờ healthy); stop chỉ dừng đúng container đó. Chỉ điều khiển container thuộc project `VV_COMPOSE_PROJECT` (mặc định `viet-voice`) mà engine trỏ tới + phụ thuộc của chúng, không bao giờ `gateway`/`docker-proxy`. `docker-proxy` (tecnativa/docker-socket-proxy) chỉ mở `CONTAINERS` (đọc) + `ALLOW_START`/`ALLOW_STOP`, nằm trên network nội bộ `dockerctl` chỉ gateway thấy. Container chưa tạo (profile chưa `up`) hiện "chưa tạo container": tạo bằng `docker compose --profile full up -d <service>`. `GET /v1/engines` có thêm `containers: {enabled, error, services}` và `tts[].container`, `workers[<worker>].container`.
 
 ## 7. MCP
 `mcp/server.py` (stdio, SDK `mcp`): tools `speak(text, voice?, model?, play?)`, `transcribe(path, model?)`, `list_voices(model?)`, `list_engines()`, `clone_voice(name, path, consent)` — gọi gateway qua HTTP (`VV_GATEWAY`, mặc định `http://127.0.0.1:8700`).

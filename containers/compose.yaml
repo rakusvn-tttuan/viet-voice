@@ -27,18 +27,37 @@ services:
       VV_ENGINES_FILE: /srv/vv/engines.yaml
       VV_ENGINES: /srv/vv/engines.yaml
       VV_COMMERCIAL: ${VV_COMMERCIAL:-0}
+      VV_DOCKER_URL: http://docker-proxy:2375      # bật/tắt container engine từ UI
+      VV_COMPOSE_PROJECT: viet-voice
+      VV_ADMIN_TOKEN: ${VV_ADMIN_TOKEN:-}           # đặt trong containers/.env: bật/tắt engine cần mã này
     volumes:
       - ./engines.compose.yaml:/srv/vv/engines.yaml:ro
       - gw-voices:/srv/vv/voices
       - gw-cache:/srv/vv/.cache
       - gw-data:/srv/vv/data          # lịch sử chuyển đổi, file vào/ra, nhật ký thao tác
     extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: [default, dockerctl]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8700/health', timeout=5)"]
       interval: 30s
       timeout: 8s
       retries: 3
       start_period: 40s
+
+  # Docker API thu hẹp cho gateway: chỉ liệt kê/xem container và start/stop (không tạo, exec, image…).
+  # Nằm riêng trên network nội bộ `dockerctl` (chỉ gateway thấy), không nằm trên network chung với cloudflared.
+  docker-proxy:
+    profiles: [lite, quality, full]
+    image: tecnativa/docker-socket-proxy@sha256:2f1c79c16e1fb537eefaa200fb0a849a2c0356b73222f94cde252fa9de8dcfc4
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      ALLOW_RESTARTS: 0
+      POST: 0
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    networks: [dockerctl]
 
   # ---- lite -------------------------------------------------------------
   wyoming-zip:     # image upstream: zipformer (STT) + NghiTTS (TTS); model tải vào volume ở lần chạy đầu
@@ -184,6 +203,10 @@ services:
       timeout: 8s
       retries: 3
       start_period: 20s
+
+networks:
+  dockerctl:
+    internal: true
 
 volumes:
   models:          # HF_HOME / cache model của mọi worker Python (/models)

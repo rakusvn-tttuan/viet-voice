@@ -468,15 +468,77 @@ class _ThinkFilter:
         return out.lstrip() if not self.started else out
 
 
-async def llm_stream(messages: list[dict], model: str | None = None, max_tokens: int = 200) -> AsyncIterator[str]:
-    """OpenAI-compatible chat (engines.yaml: llm). Thêm '/no_think' cho Qwen3, lọc <think>…</think>. yield text delta."""
-    cfg = load_registry().llm or {}
-    base = cfg.get("base_url", "http://127.0.0.1:11435/v1").rstrip("/")
-    name = model or cfg.get("model", "")
-    msgs = [dict(m) for m in messages]
-    if not msgs or msgs[0].get("role") != "system":
-        if cfg.get("system"):
-            msgs.insert(0, {"role": "system", "content": cfg["system"]})
+def _split_system(messages: list[dict]) -> tuple[str | None, list[dict]]:
+    """OpenAI-style messages → (system, messages chỉ user/assistant) cho Messages API của Anthropic."""
+    sys_parts = [str(m.get("content", "")) for m in messages if m.get("role") == "system"]
+    rest = [{"role": m["role"], "content": str(m.get("content", ""))} for m in messages if m.get("role") in ("user", "assistant")]
+    while rest and rest[0]["role"] != "user":       # Messages API: lượt đầu phải là user
+        rest.pop(0)
+    return ("\n\n".join(p for p in sys_parts if p) or None), rest
+
+
+_anthropic_clients: dict[tuple, object] = {}
+
+
+def _anthropic_client(api_key: str | None, auth_token: str | None, base_url: str | None):
+    """api_key → x-api-key; auth_token (access token OAuth) → Authorization: Bearer. Cả hai None: SDK tự đọc
+    ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN / profile `ant auth login` của môi trường."""
+    from anthropic import AsyncAnthropic           # import lười: chỉ cần khi chọn provider anthropic
+    loop = asyncio.get_running_loop()
+    k = (id(loop), api_key, auth_token, base_url)
+    c = _anthropic_clients.get(k)
+    if c is None:
+        _anthropic_clients.clear()
+        c = AsyncAnthropic(api_key=api_key, auth_token=auth_token, base_url=base_url, timeout=120.0)
+        _anthropic_clients[k] = c
+    return c
+
+
+# model có server-side fallback khi bị từ chối (refusal): chạy lại cùng request trên model dự phòng
+_FALLBACK_MODELS = ("claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-1", "claude-fable-5-2")
+
+
+async def _anthropic_stream(cfg: dict, msgs: list[dict], model: str, max_tokens: int) -> AsyncIterator[str]:
+    import anthropic
+    system, rest = _split_system(msgs)
+    if not rest:
+        raise GatewayError("LLM: không có tin nhắn user", 400, "llm_error")
+    kw: dict = {"model": model, "messages": rest,
+                # thinking (adaptive) tính vào max_tokens: chừa chỗ để câu trả lời ngắn không bị cắt cụt
+                "max_tokens": max(max_tokens, 2048), "output_config": {"effort": cfg.get("effort") or "low"}}
+    if system:
+        kw["system"] = system
+    if cfg.get("fallbacks", True) and model in _FALLBACK_MODELS:
+        kw.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    token = cfg.get("auth") == "access_token"
+    client = _anthropic_client(None if token else cfg.get("api_key"), cfg.get("auth_token") if token else None, cfg.get("base_url"))
+    try:
+        async with client.beta.messages.stream(**kw) as stream:
+            async for text in stream.text_stream:
+                if text:
+                    yield text
+            final = await stream.get_final_message()
+        if final.stop_reason == "refusal":
+            log.warning("Claude %s từ chối trả lời (%s)", model, getattr(final.stop_details, "category", None))
+    except anthropic.AuthenticationError as e:
+        raise GatewayError("Anthropic: API key / access token sai, hết hạn hoặc chưa đặt (Cài đặt → LLM)",
+                           502, "llm_auth", "server_error") from e
+    except anthropic.PermissionDeniedError as e:
+        raise GatewayError(f"Anthropic: không có quyền dùng {model}", 502, "llm_auth", "server_error") from e
+    except anthropic.NotFoundError as e:
+        raise GatewayError(f"Anthropic: không có model '{model}'", 502, "llm_error", "server_error") from e
+    except anthropic.RateLimitError as e:
+        raise GatewayError("Anthropic: vượt giới hạn tốc độ, thử lại sau", 503, "llm_rate_limited", "server_error") from e
+    except anthropic.APIStatusError as e:
+        raise GatewayError(f"Anthropic: HTTP {e.status_code} {str(e)[:200]}", 502, "llm_error", "server_error") from e
+    except anthropic.APIConnectionError as e:
+        raise GatewayError(f"Anthropic không phản hồi ({type(e).__name__})", 503, "llm_unavailable", "server_error") from e
+    except anthropic.AnthropicError as e:            # thiếu credential (không có key lẫn ANTHROPIC_API_KEY)…
+        raise GatewayError(f"Anthropic: {e}"[:300], 502, "llm_auth", "server_error") from e
+
+
+async def _openai_stream(cfg: dict, msgs: list[dict], name: str, max_tokens: int, start_hint: str | None) -> AsyncIterator[str]:
+    base = (cfg.get("base_url") or "http://127.0.0.1:11435/v1").rstrip("/")
     if "qwen3" in name.lower():
         for m in reversed(msgs):
             if m.get("role") == "user":
@@ -484,33 +546,59 @@ async def llm_stream(messages: list[dict], model: str | None = None, max_tokens:
                     m["content"] = f"{m.get('content', '')} /no_think"
                 break
     body = {"model": name, "messages": msgs, "stream": True, "max_tokens": max_tokens, "temperature": 0.6}
+    headers = {"Authorization": f"Bearer {cfg['api_key']}"} if cfg.get("api_key") else None
+    try:
+        async with client().stream("POST", f"{base}/chat/completions", json=body, headers=headers) as r:
+            if r.status_code in (401, 403):
+                raise GatewayError(f"LLM {name}: API key sai hoặc thiếu (HTTP {r.status_code})", 502, "llm_auth", "server_error")
+            if r.status_code != 200:
+                raise GatewayError(f"LLM {name}: HTTP {r.status_code} {(await r.aread()).decode('utf-8', 'replace')[:200]}",
+                                   502, "llm_error", "server_error")
+            async for line in r.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    delta = json.loads(data)["choices"][0].get("delta", {}).get("content") or ""
+                except (ValueError, KeyError, IndexError):
+                    continue
+                if delta:
+                    yield delta
+    except (httpx.TransportError, httpx.TimeoutException) as e:
+        raise GatewayError(f"LLM không phản hồi ({type(e).__name__}); khởi động: {start_hint or 'docker start ollama-bench'}",
+                           503, "llm_unavailable", "server_error") from e
+
+
+async def llm_stream(messages: list[dict], model: str | None = None, max_tokens: int = 200) -> AsyncIterator[str]:
+    """Chat theo provider trong Cài đặt (settings.llm_config): "openai" = server tương thích OpenAI (engines.yaml `llm:`;
+    thêm '/no_think' cho Qwen3), "anthropic" = Claude qua Messages API. Lọc <think>…</think>. yield text delta."""
+    from .settings import llm_config
+    full = llm_config()
+    prov = full["provider"]
+    cfg = full[prov]
+    name = model or cfg.get("model", "")
+    msgs = [dict(m) for m in messages]
+    if not msgs or msgs[0].get("role") != "system":
+        if full.get("system"):
+            msgs.insert(0, {"role": "system", "content": full["system"]})
+    src = (_anthropic_stream(cfg, msgs, name, max_tokens) if prov == "anthropic"
+           else _openai_stream(cfg, msgs, name, max_tokens, full.get("start")))
     flt = _ThinkFilter()
     async with job("llm", name, str(msgs[-1].get("content", ""))[:80]) as j:
+        j["provider"] = prov
         n, t0 = 0, time.perf_counter()
         try:
-            async with client().stream("POST", f"{base}/chat/completions", json=body) as r:
-                if r.status_code != 200:
-                    raise GatewayError(f"LLM {name}: HTTP {r.status_code} {(await r.aread()).decode('utf-8', 'replace')[:200]}",
-                                       502, "llm_error", "server_error")
-                async for line in r.aiter_lines():
-                    if not line.startswith("data:"):
-                        continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        break
-                    try:
-                        delta = json.loads(data)["choices"][0].get("delta", {}).get("content") or ""
-                    except (ValueError, KeyError, IndexError):
-                        continue
-                    out = flt.feed(delta)
-                    if out:
-                        if n == 0:
-                            j["ttfb_ms"] = round((time.perf_counter() - t0) * 1000)
-                        n += 1
-                        yield out
-        except (httpx.TransportError, httpx.TimeoutException) as e:
-            raise GatewayError(f"LLM không phản hồi ({type(e).__name__}); khởi động: {cfg.get('start', 'docker start ollama-bench')}",
-                               503, "llm_unavailable", "server_error") from e
+            async for delta in src:
+                out = flt.feed(delta)
+                if out:
+                    if n == 0:
+                        j["ttfb_ms"] = round((time.perf_counter() - t0) * 1000)
+                    n += 1
+                    yield out
+        finally:
+            await src.aclose()
         tail = flt.flush()
         if tail:
             yield tail
