@@ -41,10 +41,24 @@ stt/.ffmpeg/
 !containers/no-ca.pem
 .cache/
 .scratch/
-# agent scratch files
-wyoming/patch1.py
-wyoming/patch2.py
-wyoming/probe.py
-wyoming/dump_specs.py
-stt/dbg.py
 containers/local-ca/
+
+# local tool / editor state
+.serena/
+.rt-venv/
+**/.pytest_cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+CLAUDE.local.md
+# downloaded model files and HF cache inside engine folders (fetched again at install)
+tts-vietvoice/viet-tts/models/
+tts-vietvoice/viet-tts/hf/
+tts-vietvoice/vietvoice/cache/
+# runtime leftovers
+**/pid
+*.pid
+output/
