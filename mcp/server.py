@@ -9,7 +9,7 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 
 GATEWAY = os.environ.get("VV_GATEWAY", "http://127.0.0.1:8700").rstrip("/")
-CACHE_DIR = Path(os.environ.get("VV_MCP_CACHE", "F:/tmp/viet-voice/.cache/mcp"))
+CACHE_DIR = Path(os.environ.get("VV_MCP_CACHE", "/home/tuan/workspace/viet-voice/.cache/mcp"))
 TIMEOUT = float(os.environ.get("VV_TIMEOUT", "120"))
 START_HINT = "cd gateway && uv run uvicorn app.main:app --port 8700"
 

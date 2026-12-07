@@ -5,7 +5,8 @@ services:
     image: ghcr.io/luuquangvu/wyoming-vietnamese:latest
     container_name: wyoming-a
     restart: "no"
-    ports: ["10300:10300"]
+    network_mode: bridge
+    ports: ["127.0.0.1:10300:10300"]
     environment:
       WYOMING_PORT: 10300
       STT_ENGINE: "zipformer"
@@ -21,7 +22,8 @@ services:
     image: ghcr.io/luuquangvu/wyoming-vietnamese:latest
     container_name: wyoming-b
     restart: "no"
-    ports: ["10301:10300"]
+    network_mode: bridge
+    ports: ["127.0.0.1:10301:10300"]
     environment:
       WYOMING_PORT: 10300
       STT_ENGINE: "gipformer"

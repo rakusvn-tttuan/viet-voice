@@ -6,7 +6,7 @@ os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING","1")
 import warnings; warnings.filterwarnings("ignore")
 THREADS = int(os.environ.get("STT_THREADS", "8"))
 os.environ.setdefault("OMP_NUM_THREADS", str(THREADS))
-os.environ.setdefault("HF_HOME", "F:/tmp/viet-voice/.hf-cache")
+os.environ.setdefault("HF_HOME", "/home/tuan/workspace/viet-voice/.hf-cache")
 HERE = os.path.dirname(os.path.abspath(__file__))
 ONNX = {"gipformer", "gipformer-int8", "gipformer-v1", "vietasr"}
 

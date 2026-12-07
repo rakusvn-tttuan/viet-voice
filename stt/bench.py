@@ -4,7 +4,7 @@ import psutil, soundfile as sf, jiwer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engines
 eng = sys.argv[1]
-ts = sys.argv[2] if len(sys.argv) > 2 else "F:/tmp/viet-voice/stt-testset"
+ts = sys.argv[2] if len(sys.argv) > 2 else "/home/tuan/workspace/viet-voice/stt-testset"
 def norm(s):
     s = unicodedata.normalize("NFC", s).lower()
     s = re.sub(r"[^\w\s]", " ", s)

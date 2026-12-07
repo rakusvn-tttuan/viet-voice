@@ -17,15 +17,15 @@ import { promisify } from 'node:util';
 const HUB = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HUB, '..');
 const PORT = Number(process.env.HUB_PORT || 8600);
-const BASH = process.env.HUB_BASH || 'C:/Program Files/Git/bin/bash.exe';
+const BASH = process.env.HUB_BASH || '/bin/bash';
 const TICK = 2000;
 const LOGS = join(HUB, 'logs');
 mkdirSync(LOGS, { recursive: true });
 const sh = promisify(exec);
 const cfg = () => JSON.parse(readFileSync(join(HUB, 'providers.json'), 'utf8'));
 const procs = new Map(); // key -> { pid, since }
-const ENV = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', UV_CACHE_DIR: 'F:/tmp/viet-voice/.uv-cache',
-  HF_HOME: 'F:/tmp/viet-voice/.hf-cache', TORCH_HOME: 'F:/tmp/viet-voice/.torch-cache' };
+const ENV = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', UV_CACHE_DIR: '/home/tuan/workspace/viet-voice/.uv-cache',
+  HF_HOME: '/home/tuan/workspace/viet-voice/.hf-cache', TORCH_HOME: '/home/tuan/workspace/viet-voice/.torch-cache' };
 
 const send = (res, code, body, type = 'application/json; charset=utf-8', extra = {}) => {
   const b = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);

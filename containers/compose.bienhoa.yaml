@@ -1,0 +1,9 @@
+# Override: chạy mọi service trên network external `bienhoa` (cloudflared cùng mạng gọi http://viet-voice-gateway:8700).
+#   docker compose -f compose.yaml -f compose.bienhoa.yaml --profile lite up -d --build
+networks:
+  default:
+    name: bienhoa
+    external: true
+services:
+  gateway:
+    container_name: viet-voice-gateway

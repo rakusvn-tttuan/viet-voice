@@ -14,7 +14,7 @@ CACHE_DIR = Path(os.environ.get("VV_CACHE", ROOT / ".cache"))
 TTS_CACHE_DIR = CACHE_DIR / "tts"
 LOGS_DIR = GATEWAY_DIR / "logs"                      # supervisor ghi log tại đây (admin tail); không chung với hub cũ
 TESTSET_DIR = ROOT / "stt-testset"
-BASH = os.environ.get("VV_BASH", "C:/Program Files/Git/bin/bash.exe")
+BASH = os.environ.get("VV_BASH", "/bin/bash")
 
 MAX_CHARS = int(os.environ.get("VV_MAX_CHARS", "200"))
 

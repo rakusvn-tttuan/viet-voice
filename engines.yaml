@@ -196,9 +196,9 @@ engines:
 
 # STT worker processes (started by the gateway supervisor)
 workers:
-  onnx:    { port: 8611, python: stt/venv-onnx/Scripts/python.exe,  engines: "gipformer,gipformer-int8,vietasr" }
-  torch:   { port: 8612, python: stt/venv-torch/Scripts/python.exe, engines: "phowhisper-tiny,phowhisper-base,phowhisper-small,phoasr,chunkformer" }
-  wyoming: { port: 8613, python: wyoming/.venv/Scripts/python.exe,  engines: "wyoming-zipformer=10300,wyoming-gipformer=10301", pre: "docker start wyoming-a wyoming-b" }
+  onnx:    { port: 8611, python: stt/venv-onnx/bin/python,  engines: "gipformer,gipformer-int8" }
+  torch:   { port: 8612, python: stt/venv-torch/bin/python, engines: "phowhisper-tiny,phowhisper-base,phowhisper-small,phoasr,chunkformer" }
+  wyoming: { port: 8613, python: wyoming/.venv/bin/python,  engines: "wyoming-zipformer=10300,wyoming-gipformer=10301", pre: "docker start wyoming-a wyoming-b" }
 
 llm:
   base_url: http://127.0.0.1:11435/v1     # Ollama in container ollama-bench (docker start ollama-bench)

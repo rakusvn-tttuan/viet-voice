@@ -21,7 +21,7 @@ for vid,(name,sha) in nghi.items():
         if dst.exists() and hashlib.sha256(dst.read_bytes()).hexdigest()==h: continue
         url="https://nghitts.app/api/model/"+urllib.parse.quote(rn,safe="")
         import subprocess
-        data=subprocess.run(["curl","-sSfL","--ssl-revoke-best-effort",url],check=True,capture_output=True).stdout
+        data=subprocess.run(["curl","-sSfL",url],check=True,capture_output=True).stdout
         assert hashlib.sha256(data).hexdigest()==h, ("sha mismatch",vid,ln)
         dst.write_bytes(data); print("NGHI",vid,ln,len(data),flush=True)
 hf("b-cache","zeroweight-ai/ZeroTTS-GGUF","92ca8651645d4733df56620b3aadc768a76f7c46",["config.json","tokenizer.json","null_voice_emb.npy","gguf/zerotts-q8_0.gguf","onnx/codec/*","voices/*"])

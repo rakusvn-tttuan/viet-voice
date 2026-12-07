@@ -36,8 +36,8 @@ router = APIRouter()
 TICK = 2.0
 START_TIME = time.time()
 CHILD_ENV = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1",
-             "UV_CACHE_DIR": "F:/tmp/viet-voice/.uv-cache", "HF_HOME": "F:/tmp/viet-voice/.hf-cache",
-             "TORCH_HOME": "F:/tmp/viet-voice/.torch-cache", "PIP_CACHE_DIR": "F:/tmp/viet-voice/.pip-cache"}
+             "UV_CACHE_DIR": "/home/tuan/workspace/viet-voice/.uv-cache", "HF_HOME": "/home/tuan/workspace/viet-voice/.hf-cache",
+             "TORCH_HOME": "/home/tuan/workspace/viet-voice/.torch-cache", "PIP_CACHE_DIR": "/home/tuan/workspace/viet-voice/.pip-cache"}
 SAMPLE_SKIP = {"repo", ".venv", "venv", "data", "rt", "node_modules", ".git", "raw", "cache", "ffbin"}
 SAMPLE_DIR_OVERRIDE = {"nghitts": "wyoming"}      # engine có `start` nằm ở hub/ → thư mục mẫu riêng
 STT_SERVER = ROOT / "workers" / "stt_serve.py"

@@ -14,7 +14,7 @@ def mon():
         peak[0] = max(peak[0], proc.memory_info().rss); time.sleep(0.05)
 threading.Thread(target=mon, daemon=True).start()
 t = time.time()
-cfg = ModelConfig(model_cache_dir="F:/tmp/viet-voice/tts-vietvoice/vietvoice/cache", intra_op_num_threads=threads, nfe_step=nfe)
+cfg = ModelConfig(model_cache_dir="/home/tuan/workspace/viet-voice/tts-vietvoice/vietvoice/cache", intra_op_num_threads=threads, nfe_step=nfe)
 api = TTSApi(cfg); api.engine
 load = time.time() - t
 kw = dict(gender="female", area="northern", group="news", emotion="neutral")

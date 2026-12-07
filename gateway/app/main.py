@@ -1,4 +1,4 @@
-"""Gateway FastAPI :8700 — chạy: cd gateway && .venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8700"""
+"""Gateway FastAPI :8700 — chạy: cd gateway && .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8700"""
 from __future__ import annotations
 
 import logging

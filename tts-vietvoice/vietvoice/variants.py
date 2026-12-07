@@ -1,6 +1,6 @@
 import vv_patch, time, numpy as np, json
 from vietvoicetts import TTSApi, ModelConfig
-cfg = ModelConfig(model_cache_dir="F:/tmp/viet-voice/tts-vietvoice/vietvoice/cache", intra_op_num_threads=8, nfe_step=8)
+cfg = ModelConfig(model_cache_dir="/home/tuan/workspace/viet-voice/tts-vietvoice/vietvoice/cache", intra_op_num_threads=8, nfe_step=8)
 api = TTSApi(cfg); api.engine
 T = "Chào bạn, Claude đã hoàn thành công việc. Mời bạn kiểm tra kết quả."
 RT = "Xin chào các anh chị và các bạn. Chào mừng các anh chị đến với podcast Hiếu TV. Trước khi bắt đầu, dành cho anh chị nào mới lần đầu đến podcast này."
