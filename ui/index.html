@@ -56,6 +56,16 @@ button:disabled { opacity: .5; cursor: default; }
 .metrics { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .result audio { width: 100%; margin-top: 6px; height: 36px; }
 .text { margin-top: 4px; }
+.segq { margin: 6px 0 0; padding: 0 0 0 26px; max-height: 220px; overflow: auto; font-size: 13px; color: var(--muted); }
+.segq li { padding: 1px 4px; border-radius: 4px; }
+.segq li .m { font-variant-numeric: tabular-nums; margin-left: 6px; font-size: 12px; }
+.segq li.running { color: #b8860b; }
+.segq li.ready { color: var(--ink); }
+.segq li.playing { color: var(--ink); background: var(--chip); font-weight: 600; }
+.segq li.played { opacity: .6; }
+.segbar { height: 4px; background: var(--line); border-radius: 2px; margin-top: 6px; overflow: hidden; position: relative; }
+.segbar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); transition: width .2s; }
+.segbar b { position: absolute; inset: 0 auto 0 0; background: var(--ok); opacity: .6; transition: width .2s; }
 .err { color: var(--err); }
 .ref { color: var(--muted); font-size: 13px; margin-top: 4px; }
 del { color: var(--err); text-decoration: line-through; }
@@ -187,6 +197,7 @@ a.btn { display: inline-block; text-decoration: none; background: var(--chip); c
           <div class="chips" id="presets"></div>
           <div class="opts">
             <label title="stream_format=sse: phát từng câu ngay khi có, đo thời gian tới chunk đầu (TTFA)"><input type="checkbox" id="optStream"> Stream (phát dần)</label>
+            <label title="Stream: gom đủ chừng này giây audio rồi mới phát. Hết đệm giữa chừng (engine chậm hơn thời gian thực) thì dừng gom lại: ×1,5, hoặc đủ để phát nốt không vấp theo tốc độ đo được.">Đệm <input type="number" id="optBuffer" min="0" max="8" step="0.5" value="1" style="width:56px"> s</label>
             <label title="normalize: đọc số, ngày, từ tiếng Anh…"><input type="checkbox" id="optNorm" checked> Chuẩn hoá văn bản</label>
             <label>Tốc độ <input type="number" id="optSpeed" min="0.5" max="2" step="0.1" value="1"></label>
             <span title="Lọc danh sách giọng của mọi engine theo giới tính">Giọng
@@ -393,6 +404,7 @@ for (const [id, key, def] of [['optStream', 'stream', false], ['optNorm', 'norm'
   $('#' + id).checked = pref.get(key, def); $('#' + id).onchange = (e) => pref.set(key, e.target.checked);
 }
 $('#optSpeed').value = pref.get('speed', 1); $('#optSpeed').onchange = (e) => pref.set('speed', Number(e.target.value) || 1);
+$('#optBuffer').value = pref.get('buffer', 1); $('#optBuffer').onchange = (e) => pref.set('buffer', Math.max(0, Number(e.target.value) || 0));
 
 // ---------- audio helpers ----------
 function wavDuration(buf) { // seconds, from a PCM WAV header
@@ -428,17 +440,109 @@ async function to16kWav(blob) { // any browser-decodable audio -> 16 kHz mono PC
   for (let i = 0; i < pcm.length; i++) i16[i] = Math.max(-1, Math.min(1, pcm[i])) * 32767;
   return pcmToWav([i16], 16000);
 }
-// Phát PCM s16le theo từng đoạn nhận được (Web Audio), nối liền nhau không ngắt quãng.
+// Phát PCM s16le theo từng đoạn nhận được (Web Audio) qua bộ đệm chống vấp (jitter buffer):
+// - chưa phát cho tới khi gom đủ `buffer` giây (hoặc stream kết thúc);
+// - đang phát mà hết audio (engine chậm hơn thời gian thực) → dừng hẳn, gom lại đủ đệm rồi phát tiếp, và tăng đệm ×1,5
+//   cho lần sau: một lần ngắt rõ ràng thay vì nhiều lần vấp vụn;
+// - `need` (do SegmentQueue ước lượng từ tốc độ tổng hợp đo được) là lượng đệm đủ để phát hết phần còn lại không vấp
+//   khi engine chậm hơn thời gian thực; lần gom lại đệm sẽ chờ tới mức đó;
+// - các mảnh nhỏ (stream gốc ~0,1 s) được nối thành một AudioBuffer trước khi xếp lịch để không lộ mối nối.
 class StreamPlayer {
-  constructor() { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.t = 0; this.srcs = []; }
-  push(i16, sr) {
-    const f = new Float32Array(i16.length); for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 32768;
-    const buf = this.ctx.createBuffer(1, f.length, sr); buf.copyToChannel(f, 0);
-    const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.ctx.destination);
-    this.t = Math.max(this.t, this.ctx.currentTime + 0.06); s.start(this.t); this.t += buf.duration; this.srcs.push(s);
+  constructor({ buffer = 1, onSegment } = {}) {
+    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    this.target = Math.max(0.05, buffer); this.t = 0; this.srcs = []; this.timers = [];
+    this.pending = []; this.pendingDur = 0; this.playing = false; this.ended = false;
+    this.underruns = 0; this.waitedMs = 0; this.waitStart = performance.now(); this.onSegment = onSegment;
   }
-  stop() { for (const s of this.srcs) try { s.stop(); } catch {} this.close(); }
-  close() { setTimeout(() => this.ctx.close().catch(() => {}), Math.max(0, (this.t - this.ctx.currentTime) * 1000) + 300); }
+  get ahead() { return Math.max(0, this.t - this.ctx.currentTime); } // giây audio đã xếp lịch, chưa phát
+  get buffered() { return this.ahead + this.pendingDur; }
+  push(i16, sr, segment = -1) {
+    this.pending.push({ i16, sr, segment }); this.pendingDur += i16.length / sr;
+    if (this.playing && this.t <= this.ctx.currentTime + 0.02) { // hết đệm giữa chừng
+      this.playing = false; this.underruns++; this.waitStart = performance.now();
+      this.target = Math.max(Math.min(this.target * 1.5, 8), Math.min(this.need || 0, 120));
+    }
+    if (this.playing) this._flush(); else if (this.pendingDur >= this.target) this._start();
+  }
+  end() { this.ended = true; if (this.pending.length) { this.playing ? this._flush() : this._start(); } }
+  _start() {
+    if (this.underruns) this.waitedMs += performance.now() - this.waitStart;   // chỉ tính thời gian chờ do vấp
+    this.playing = true; this.ctx.resume?.(); this._flush();
+  }
+  _flush() {
+    while (this.pending.length) {
+      const sr = this.pending[0].sr, group = [];
+      while (this.pending.length && this.pending[0].sr === sr) group.push(this.pending.shift());
+      const n = group.reduce((a, g) => a + g.i16.length, 0), f = new Float32Array(n);
+      const t0 = Math.max(this.t, this.ctx.currentTime + 0.05); let o = 0;
+      for (const g of group) {
+        if (g.segment >= 0 && this.onSegment) this._at(t0 + o / sr, g.segment);
+        for (let i = 0; i < g.i16.length; i++) f[o + i] = g.i16[i] / 32768;
+        o += g.i16.length;
+      }
+      const buf = this.ctx.createBuffer(1, n, sr); buf.copyToChannel(f, 0);
+      const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.ctx.destination);
+      s.start(t0); this.t = t0 + buf.duration; this.srcs.push(s);
+    }
+    this.pendingDur = 0;
+  }
+  _at(when, segment) { // báo đoạn `segment` bắt đầu phát (mỗi đoạn chỉ báo lần đầu)
+    if (this.lastSeg !== undefined && segment <= this.lastSeg) return; this.lastSeg = segment;
+    this.timers.push(setTimeout(() => this.onSegment(segment), Math.max(0, (when - this.ctx.currentTime) * 1000)));
+  }
+  stop() { for (const s of this.srcs) try { s.stop(); } catch {} this.timers.forEach(clearTimeout); this.close(); }
+  close() {
+    const left = Math.max(0, (this.t - this.ctx.currentTime) * 1000);
+    if (this.onSegment) this.timers.push(setTimeout(() => this.onSegment(-1), left));
+    setTimeout(() => this.ctx.close().catch(() => {}), left + 300);
+  }
+}
+// Hàng đợi đoạn của một lượt TTS stream: speech.segments (kế hoạch) + speech.segment (running/done) + phát.
+class SegmentQueue {
+  constructor(box) {
+    this.el = document.createElement('div'); box.append(this.el); this.items = []; this.done = 0; this.played = 0;
+  }
+  plan(segments) {
+    this.texts = segments; this.stats = {};
+    if (segments.length < 2) return;
+    this.el.innerHTML = `<div class="hint segsum"></div><div class="segbar"><b></b><i></i></div><ol class="segq"></ol>`;
+    const ol = this.el.querySelector('ol');
+    this.items = segments.map((t) => { const li = document.createElement('li'); li.className = 'queued'; li.innerHTML = `${esc(t)}<span class="m"></span>`; ol.append(li); return li; });
+    this.render();
+  }
+  // Đệm cần để phát nốt không vấp: phần audio còn lại A (ước từ số ký tự), tốc độ sinh r (giây audio / giây thực):
+  // sinh A mất A/r, phát A mất A → cần đệm sẵn A·(1/r − 1) khi r < 1.
+  need() {
+    let ms = 0, au = 0, ch = 0, left = 0;
+    this.texts.forEach((t, k) => { const s = this.stats[k]; if (s && !s.cached) { ms += s.ms; au += s.audio_s; ch += t.length; } else if (!s) left += t.length; });
+    if (!ms || !au || !ch) return 0;
+    const r = au / (ms / 1000), A = left * au / ch;
+    return r < 1 ? A * (1 / r - 1) : 0;
+  }
+  update(d) {
+    if (d.state === 'done') (this.stats ||= {})[d.index] = d;
+    const li = this.items[d.index]; if (!li) return;
+    if (d.state === 'running') { if (li.className === 'queued') li.className = 'running'; li.querySelector('.m').textContent = 'đang tổng hợp…'; }
+    else if (d.state === 'done') {
+      this.done = Math.max(this.done, d.index + 1);
+      if (li.className === 'running' || li.className === 'queued') li.className = 'ready';
+      li.querySelector('.m').textContent = d.cached ? `cache · ${d.audio_s.toFixed(1)} s` : `${(d.ms / 1000).toFixed(1)} s → ${d.audio_s.toFixed(1)} s audio`;
+    }
+    this.render();
+  }
+  playing(i) {
+    this.items.forEach((li, k) => { if (k < i || i < 0) { if (li.className === 'playing' || li.className === 'ready') li.className = 'played'; } });
+    const li = this.items[i];
+    if (li) { li.className = 'playing'; li.scrollIntoView({ block: 'nearest' }); this.played = i; }
+    if (i < 0) this.played = this.items.length;
+    this.render();
+  }
+  render() {
+    const n = this.items.length; if (!n) return;
+    this.el.querySelector('.segsum').textContent = `Hàng đợi: ${n} đoạn · đã tổng hợp ${this.done} · đang phát ${Math.min(this.played + 1, n)}/${n}`;
+    this.el.querySelector('.segbar i').style.width = `${(Math.min(this.played, n) / n) * 100}%`;
+    this.el.querySelector('.segbar b').style.width = `${(this.done / n) * 100}%`;
+  }
 }
 async function* sseEvents(resp) { // fetch Response (SSE) -> {event, data}
   const reader = resp.body.getReader(), dec = new TextDecoder(); let buf = '';
@@ -682,7 +786,7 @@ function onJob(j) {
   el.className = 'job ' + j.state;
   while ($('#feed').children.length > 60) $('#feed').lastChild.remove();
   const when = new Date(j.t0).toLocaleTimeString('vi-VN');
-  const res = j.state === 'running' ? '<span class="hint">đang chạy…</span>'
+  const res = j.state === 'running' ? `<span class="hint">đang chạy${j.segments ? ` · đoạn ${Math.min(j.segments.done + 1, j.segments.total)}/${j.segments.total}` : ''}…</span>`
     : j.state === 'error' ? `<span class="err">${esc(j.error)}</span>`
     : j.state === 'cancelled' ? '<span class="hint">đã huỷ (client ngắt)</span>'
     : `<span class="metrics">${(j.ms / 1000).toFixed(2)} s${j.audio_s ? ` · audio ${Number(j.audio_s).toFixed(1)} s` : ''}${j.rtf != null ? ` · RTF ${Number(j.rtf).toFixed(2)}` : ''}`
@@ -804,7 +908,8 @@ $('#ttsRun').onclick = async () => {
       if (!stream) {
         const rec = await runTask('/v1/audio/speech', { method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ ...body, async: true }) }, ttsAbort.signal,
-          (x) => { metrics.textContent = `${x.status === 'queued' ? 'đang chờ' : 'đang tổng hợp'}… ${((performance.now() - t0) / 1000).toFixed(0)} s`; });
+          (x) => { const pg = x.meta?.progress;
+            metrics.textContent = `${x.status === 'queued' ? 'đang chờ' : 'đang tổng hợp'}${pg?.total > 1 ? ` đoạn ${Math.min(pg.done + 1, pg.total)}/${pg.total}` : ''}… ${((performance.now() - t0) / 1000).toFixed(0)} s`; });
         const buf = await (await api(rec.output_url, { signal: ttsAbort.signal })).arrayBuffer();
         const ms = rec.ms ?? performance.now() - t0;
         const { dur, rate } = wavDuration(buf); const blob = new Blob([buf], { type: 'audio/wav' });
@@ -816,20 +921,26 @@ $('#ttsRun').onclick = async () => {
       } else {
         const r = await api('/v1/audio/speech', { method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ ...body, stream_format: 'sse' }), signal: ttsAbort.signal });
-        player = new StreamPlayer(); const pcm = []; let sr = 0, ttfa = null, done = null, engine = r.headers.get('x-engine');
+        const segq = new SegmentQueue(box);
+        player = new StreamPlayer({ buffer: Number($('#optBuffer').value) || 0, onSegment: (i) => segq.playing(i) });
+        const pcm = []; let sr = 0, ttfa = null, done = null, got = 0, engine = r.headers.get('x-engine');
         for await (const ev of sseEvents(r)) {
           if (ev.event === 'speech.audio.delta') {
-            const d = ev.data; sr = d.sample_rate; const i16 = b64ToI16(d.audio); pcm.push(i16); player.push(i16, sr);
+            const d = ev.data; sr = d.sample_rate; const i16 = b64ToI16(d.audio); pcm.push(i16); player.push(i16, sr, d.segment ?? -1);
             if (ttfa == null) ttfa = performance.now() - t0;
-            const got = pcm.reduce((a, c) => a + c.length, 0) / sr;
-            metrics.textContent = `TTFA ${ttfa.toFixed(0)} ms · đã nhận ${got.toFixed(1)} s audio…`;
-          } else if (ev.event === 'speech.audio.done') done = ev.data.usage;
+            got += i16.length / sr;
+            metrics.textContent = `TTFA ${ttfa.toFixed(0)} ms · đã nhận ${got.toFixed(1)} s audio · đệm ${player.buffered.toFixed(1)}/${player.target.toFixed(1)} s`
+              + (player.underruns ? ` · vấp ${player.underruns} lần` : '') + (player.playing ? '' : ' · đang gom đệm…');
+          } else if (ev.event === 'speech.segments') segq.plan(ev.data.segments);
+          else if (ev.event === 'speech.segment') { segq.update(ev.data); if (segq.texts) player.need = segq.need(); }
+          else if (ev.event === 'speech.audio.done') done = ev.data.usage;
           else if (ev.event === 'error') throw new Error(ev.data.error?.message || 'lỗi stream');
         }
         const total = performance.now() - t0, dur = pcm.reduce((a, c) => a + c.length, 0) / (sr || 1);
         metrics.textContent = `TTFA ${ttfa?.toFixed(0) ?? '–'} ms · tổng ${(total / 1000).toFixed(2)} s · audio ${dur.toFixed(2)} s · ${fmtKhz(sr)} · RTF ${dur ? (total / 1000 / dur).toFixed(2) : '–'}`
-          + (done?.chunks ? ` · ${done.chunks} đoạn` : '') + (engine && engine !== p.id ? ` · chạy bằng ${engine} (dự phòng)` : '');
-        player.close(); player = null;
+          + (done?.chunks ? ` · ${done.chunks} chunk` : '') + (engine && engine !== p.id ? ` · chạy bằng ${engine} (dự phòng)` : '')
+          + ` · đệm ${player.target.toFixed(1)} s${player.underruns ? `, vấp ${player.underruns} lần (chờ ${(player.waitedMs / 1000).toFixed(1)} s)` : ''}`;
+        player.end(); player.close(); player = null;
         if (pcm.length) {
           const blob = pcmToWav(pcm, sr);
           const a = document.createElement('audio'); a.controls = true; a.src = URL.createObjectURL(blob); box.append(a);

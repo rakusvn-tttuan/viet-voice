@@ -59,6 +59,16 @@ async def test_async_speech(http):
     assert sr == 22050 and len(x) > 0
 
 
+async def test_async_speech_progress(http):
+    hid = history.store().create("tts", status="running")
+    cb = api_openai._progress_to_history(hid)
+    cb({"type": "plan", "total": 3, "segments": ["a", "b", "c"]})
+    cb({"type": "segment", "index": 0, "total": 3, "state": "done"})
+    cb({"type": "segment", "index": 1, "total": 3, "state": "running"})
+    assert history.store().get(hid)["meta"]["progress"] == {"total": 3, "done": 1, "current": 1}
+    assert api_openai._progress_to_history(None) is None
+
+
 async def test_async_speech_error_recorded(http, workers):
     r = await http.post("/v1/audio/speech", json={"model": "tts_a", "input": TEXT, "voice": "bad", "async": True})
     rec = await wait_done(http, r.json()["id"])

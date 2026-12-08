@@ -116,6 +116,29 @@ async def test_speech_sse(http):
     assert ev[-1][1]["usage"]["audio_seconds"] == pytest.approx(len(pcm) / 2 / 22050, abs=0.01)
 
 
+async def test_speech_sse_segment_queue(http):
+    """Hàng đợi đoạn quan sát được: speech.segments (kế hoạch) rồi speech.segment running/done cho từng câu."""
+    r = await http.post("/v1/audio/speech", json={"model": "tts_a", "input": TEXT, "stream_format": "sse"})
+    ev = parse_sse(r.text)
+    names = [e for e, _ in ev]
+    plan = next(d for e, d in ev if e == "speech.segments")
+    assert names.index("speech.segments") < names.index("speech.audio.delta")
+    assert plan["total"] == 2 and len(plan["segments"]) == 2
+    segs = [d for e, d in ev if e == "speech.segment"]
+    assert [(d["index"], d["state"]) for d in segs] == [(0, "running"), (0, "done"), (1, "running"), (1, "done")]
+    assert segs[1]["audio_s"] > 0 and segs[1]["engine"] == "tts_a" and segs[1]["cached"] is False
+    assert [d["segment"] for e, d in ev if e == "speech.audio.delta"] == [0, 1]
+    tts_job = [j for j in services.bus.jobs if j["kind"] == "tts"][-1]
+    assert tts_job["segments"] == {"total": 2, "done": 2, "current": 1}
+
+
+async def test_tts_stream_on_progress_order(workers):
+    evs = []
+    chunks = [c async for c in services.tts_stream(TEXT, model="tts_a", on_progress=evs.append)]
+    assert [c.index for c in chunks] == [0, 1]
+    assert evs[0]["type"] == "plan" and [e.get("state") for e in evs[1:]] == ["running", "done", "running", "done"]
+
+
 async def test_speech_sse_native_engine(http, workers):
     r = await http.post("/v1/audio/speech", json={"model": "tts_q", "input": "Xin chào các bạn.", "stream_format": "sse"})
     ev = parse_sse(r.text)

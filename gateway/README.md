@@ -40,7 +40,8 @@ curl -s localhost:8700/v1/audio/speech -H 'content-type: application/json' \
 curl -sN localhost:8700/v1/audio/speech -H 'content-type: application/json' \
   -d '{"model":"nghitts","input":"Câu một. Câu hai.","stream_format":"audio"}' -o out-stream.wav
 
-# TTS stream SSE: speech.audio.delta {audio: base64 pcm s16le, sample_rate, text} … speech.audio.done {usage}
+# TTS stream SSE: speech.segments {total, segments} · speech.segment {index, state running|done, ms, audio_s}
+#   · speech.audio.delta {audio: base64 pcm s16le, sample_rate, text, segment} … speech.audio.done {usage}
 curl -sN localhost:8700/v1/audio/speech -H 'content-type: application/json' \
   -d '{"model":"nghitts","input":"Câu một. Câu hai.","stream_format":"sse"}'
 

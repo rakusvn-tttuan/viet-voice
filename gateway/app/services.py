@@ -15,7 +15,7 @@ import os
 import struct
 import time
 from dataclasses import dataclass
-from typing import AsyncContextManager, AsyncIterator
+from typing import AsyncContextManager, AsyncIterator, Callable
 
 import httpx
 import numpy as np
@@ -41,6 +41,7 @@ class AudioChunk:
     text: str             # câu tương ứng (đã chuẩn hoá)
     cached: bool = False  # lấy từ cache TTS
     ms: float = 0.0       # thời gian worker tổng hợp câu này (0 nếu từ cache)
+    index: int = -1       # thứ tự đoạn (câu) trong input, 0-based; -1 = không rõ
 
 
 @dataclass
@@ -295,32 +296,70 @@ async def _synth_sentence(st: _TtsState, text: str, speed: float, priority: int)
             st.tried.add(fb.id)
 
 
+# Số chunk tổng hợp trước (lookahead) chờ người đọc. Lớn để worker không phải dừng khi mạng/client chậm nhịp;
+# chunk stream gốc chỉ ~0,1 s nên 64 chunk ≈ vài giây audio.
+LOOKAHEAD_CHUNKS = 64
+
+ProgressFn = Callable[[dict], None]
+
+
+def _emit(cb: ProgressFn | None, ev: dict) -> None:
+    if cb is None:
+        return
+    try:
+        cb(ev)
+    except Exception:          # noqa: BLE001 - người quan sát lỗi không được làm hỏng TTS
+        log.exception("on_progress lỗi")
+
+
 async def tts_stream(text: str, model: str | None = None, voice: str | None = None, speed: float = 1.0,
-                     normalize: bool = True, priority: int = PRIORITY_HTTP) -> AsyncIterator[AudioChunk]:
+                     normalize: bool = True, priority: int = PRIORITY_HTTP,
+                     on_progress: ProgressFn | None = None) -> AsyncIterator[AudioChunk]:
     """Chuẩn hoá → tách câu → mỗi câu: cache hoặc gọi worker (native stream nếu có) → yield chunk ngay.
-    Hủy (aclose/cancel) dừng request đang chạy tới worker (tác vụ sản xuất bị huỷ)."""
+    Hủy (aclose/cancel) dừng request đang chạy tới worker (tác vụ sản xuất bị huỷ).
+
+    Hàng đợi đoạn quan sát được: `on_progress(ev)` nhận
+      {"type": "plan", "total", "segments": [câu…]}                    một lần, trước khi tổng hợp
+      {"type": "segment", "index", "total", "state": "running"}       bắt đầu đoạn (gồm cả chờ slot worker)
+      {"type": "segment", "index", "total", "state": "done", "cached", "ms", "audio_s", "engine"}
+    Job trên dashboard (/events) cũng mang `segments: {total, done, current}` khi input có nhiều đoạn."""
     reg = load_registry()
     engine = await asyncio.to_thread(reg.resolve, model, "tts", priority == PRIORITY_REALTIME)
     norm = normalize_vi(text) if normalize else text.strip()
     sentences = split_sentences(norm, MAX_CHARS)
     if not sentences:
         raise GatewayError("'input' không có nội dung đọc được", 400, "empty_input")
+    total = len(sentences)
     st = _TtsState(engine, voice or None)
-    q: asyncio.Queue = asyncio.Queue(maxsize=2)       # sản xuất trước tối đa 2 chunk (worker không chờ client)
+    q: asyncio.Queue = asyncio.Queue(maxsize=LOOKAHEAD_CHUNKS)
+    _emit(on_progress, {"type": "plan", "total": total, "segments": sentences})
 
-    async def produce() -> None:
-        try:
-            for s in sentences:
-                async for ch in _synth_sentence(st, s, speed, priority):
-                    await q.put(ch)
-            await q.put(None)
-        except asyncio.CancelledError:
-            raise
-        except BaseException as e:   # noqa: BLE001 - chuyển cho người tiêu thụ
-            await q.put(e)
-
-    t0 = time.perf_counter()
     async with job("tts", engine.id, text) as j:
+        def seg_state(i: int, state: str, **extra) -> None:
+            if total > 1:                  # realtime gọi từng câu một: không spam dashboard
+                j["segments"] = {"total": total, "done": i + (state == "done"), "current": i}
+                bus.job_event(dict(j))
+            _emit(on_progress, {"type": "segment", "index": i, "total": total, "state": state, **extra})
+
+        async def produce() -> None:
+            try:
+                for i, s in enumerate(sentences):
+                    seg_state(i, "running")
+                    t1, dur, cached, eng = time.perf_counter(), 0.0, True, st.engine.id
+                    async for ch in _synth_sentence(st, s, speed, priority):
+                        ch.index = i
+                        dur += audio.duration_s(ch.pcm, ch.sample_rate)
+                        cached, eng = cached and ch.cached, ch.engine
+                        await q.put(ch)
+                    seg_state(i, "done", cached=cached, engine=eng, audio_s=round(dur, 3),
+                              ms=round((time.perf_counter() - t1) * 1000))
+                await q.put(None)
+            except asyncio.CancelledError:
+                raise
+            except BaseException as e:   # noqa: BLE001 - chuyển cho người tiêu thụ
+                await q.put(e)
+
+        t0 = time.perf_counter()
         task = asyncio.create_task(produce())
         audio_s = synth_ms = 0.0
         try:

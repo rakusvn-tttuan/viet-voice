@@ -175,9 +175,26 @@ def _speech_headers(engine: str | None, sr: int | None, extra: dict | None = Non
     return h
 
 
+def _progress_to_history(hid: str | None):
+    """on_progress → meta.progress của bản ghi (UI chế độ async hiện "câu k/n")."""
+    if not hid:
+        return None
+    prog: dict = {}
+
+    def cb(ev: dict) -> None:
+        if ev["type"] == "plan":
+            prog.update(total=ev["total"], done=0, current=0)
+        elif ev["type"] == "segment":
+            prog.update(total=ev["total"], current=ev["index"], done=ev["index"] + (ev["state"] == "done"))
+        else:
+            return
+        history.store().update(hid, meta={"progress": dict(prog)})
+    return cb
+
+
 async def _tts_full_recorded(hid: str | None, text: str, kw: dict) -> tuple[bytes, dict]:
     async def work():
-        wav, meta = await services.tts_full(text, **kw)
+        wav, meta = await services.tts_full(text, on_progress=_progress_to_history(hid), **kw)
         if hid:
             st = history.store()
             st.update(hid, status="done", engine=meta["engine"], audio_s=meta["audio_s"], ms=meta["ms"], meta=meta,
@@ -191,6 +208,39 @@ async def _anext_or_none(gen):
         return await anext(gen)
     except StopAsyncIteration:
         return None
+
+
+async def _merge_progress(chunks: AsyncIterator, prog_q: asyncio.Queue) -> AsyncIterator[tuple[str, object]]:
+    """Trộn chunk audio với sự kiện tiến độ: ("seg", ev) phát ngay khi có, không đợi chunk kế tiếp."""
+    def drain():
+        while not prog_q.empty():
+            yield "seg", prog_q.get_nowait()
+
+    nxt = asyncio.ensure_future(anext(chunks))
+    try:
+        while True:
+            for item in list(drain()):
+                yield item
+            pg = asyncio.ensure_future(prog_q.get())
+            done, _ = await asyncio.wait({nxt, pg}, return_when=asyncio.FIRST_COMPLETED)
+            if pg in done:
+                yield "seg", pg.result()
+            else:
+                pg.cancel()
+            if nxt in done:
+                try:
+                    ch = nxt.result()
+                except StopAsyncIteration:
+                    for item in list(drain()):
+                        yield item
+                    return
+                yield "chunk", ch
+                nxt = asyncio.ensure_future(anext(chunks))
+    finally:
+        if not nxt.done():
+            nxt.cancel()
+            with contextlib.suppress(BaseException):
+                await nxt
 
 
 @router.post("/v1/audio/speech")
@@ -235,7 +285,8 @@ async def speech(req: SpeechRequest, request: Request):
     if st:
         st.update(hid, status="running")
     t_start = time.perf_counter()
-    gen = services.tts_stream(text, **kw)
+    prog_q: asyncio.Queue = asyncio.Queue()          # sự kiện hàng đợi đoạn (plan/segment) cho SSE
+    gen = services.tts_stream(text, **kw, on_progress=prog_q.put_nowait if sf == "sse" else None)
     first_task = asyncio.create_task(_anext_or_none(gen))
     pcms: list[bytes] = []
     out = {"sr": 0, "engine": None}
@@ -309,16 +360,25 @@ async def speech(req: SpeechRequest, request: Request):
                 finish(status, err)
         return StreamingResponse(body_audio(), media_type="audio/wav" if fmt == "wav" else "audio/pcm", headers=headers)
 
+    def seg_sse(ev: dict) -> bytes:
+        if ev["type"] == "plan":
+            return _sse("speech.segments", {"type": "speech.segments", "total": ev["total"], "segments": ev["segments"]})
+        return _sse("speech.segment", {**{k: v for k, v in ev.items() if k != "type"}, "type": "speech.segment"})
+
     async def body_sse():
         t0, n, total = time.perf_counter(), 0, 0.0
         status, err = "cancelled", None
         try:
-            async for ch in chunks():
-                pcm = pcm_of(ch)
+            async for kind, x in _merge_progress(chunks(), prog_q):
+                if kind == "seg":
+                    yield seg_sse(x)
+                    continue
+                ch, pcm = x, pcm_of(x)
                 total += audio.duration_s(pcm, out["sr"])
                 yield _sse("speech.audio.delta", {
                     "type": "speech.audio.delta", "audio": base64.b64encode(pcm).decode(),
-                    "sample_rate": out["sr"], "engine": ch.engine, "text": ch.text, "cached": ch.cached, "index": n})
+                    "sample_rate": out["sr"], "engine": ch.engine, "text": ch.text, "cached": ch.cached, "index": n,
+                    "segment": ch.index})
                 n += 1
             yield _sse("speech.audio.done", {"type": "speech.audio.done", "history_id": hid, "usage": {
                 "input_tokens": len(text), "output_tokens": int(total * 50), "total_tokens": len(text) + int(total * 50),

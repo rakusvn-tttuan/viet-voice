@@ -39,6 +39,9 @@ class AudioChunk:
     sample_rate: int
     engine: str           # engine id thực chạy
     text: str             # câu tương ứng (đã chuẩn hoá)
+    cached: bool = False
+    ms: float = 0.0
+    index: int = -1       # thứ tự đoạn trong input
 
 @dataclass
 class SttResult:
@@ -50,9 +53,12 @@ class SttResult:
 PRIORITY_REALTIME, PRIORITY_HTTP, PRIORITY_BATCH = 0, 1, 2
 
 async def tts_stream(text: str, model: str | None = None, voice: str | None = None, speed: float = 1.0,
-                     normalize: bool = True, priority: int = PRIORITY_HTTP) -> AsyncIterator[AudioChunk]:
+                     normalize: bool = True, priority: int = PRIORITY_HTTP,
+                     on_progress: Callable[[dict], None] | None = None) -> AsyncIterator[AudioChunk]:
     """Chuẩn hoá → tách câu → mỗi câu: cache hoặc gọi worker (native stream nếu có) → yield chunk ngay.
-    Hủy (aclose/cancel) phải dừng request đang chạy tới worker."""
+    Hủy (aclose/cancel) phải dừng request đang chạy tới worker.
+    on_progress: {"type":"plan","total","segments"} rồi {"type":"segment","index","total","state":"running"|"done",…};
+    job dashboard mang `segments: {total, done, current}` khi có nhiều đoạn."""
 
 async def tts_full(text: str, **kw) -> tuple[bytes, dict]:   # (wav bytes, meta: engine, sample_rate, ms, audio_s, cached)
 
