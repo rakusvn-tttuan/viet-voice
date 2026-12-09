@@ -351,8 +351,9 @@ async def tts_stream(text: str, model: str | None = None, voice: str | None = No
                         dur += audio.duration_s(ch.pcm, ch.sample_rate)
                         cached, eng = cached and ch.cached, ch.engine
                         await q.put(ch)
-                    seg_state(i, "done", cached=cached, engine=eng, audio_s=round(dur, 3),
-                              ms=round((time.perf_counter() - t1) * 1000))
+                    # "done" đi qua cùng hàng đợi với chunk: người nhận thấy nó sau chunk cuối của đoạn
+                    await q.put(("done", i, dict(cached=cached, engine=eng, audio_s=round(dur, 3),
+                                                 ms=round((time.perf_counter() - t1) * 1000))))
                 await q.put(None)
             except asyncio.CancelledError:
                 raise
@@ -369,6 +370,9 @@ async def tts_stream(text: str, model: str | None = None, voice: str | None = No
                     break
                 if isinstance(item, BaseException):
                     raise item
+                if isinstance(item, tuple):
+                    seg_state(item[1], item[0], **item[2])
+                    continue
                 if "ttfa_ms" not in j:
                     j["ttfa_ms"] = round((time.perf_counter() - t0) * 1000)
                 audio_s += audio.duration_s(item.pcm, item.sample_rate)

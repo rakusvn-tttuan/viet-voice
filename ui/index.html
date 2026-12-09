@@ -442,39 +442,64 @@ async function to16kWav(blob) { // any browser-decodable audio -> 16 kHz mono PC
 }
 // Phát PCM s16le theo từng đoạn nhận được (Web Audio) qua bộ đệm chống vấp (jitter buffer):
 // - chưa phát cho tới khi gom đủ `buffer` giây (hoặc stream kết thúc);
-// - đang phát mà hết audio (engine chậm hơn thời gian thực) → dừng hẳn, gom lại đủ đệm rồi phát tiếp, và tăng đệm ×1,5
-//   cho lần sau: một lần ngắt rõ ràng thay vì nhiều lần vấp vụn;
-// - `need` (do SegmentQueue ước lượng từ tốc độ tổng hợp đo được) là lượng đệm đủ để phát hết phần còn lại không vấp
-//   khi engine chậm hơn thời gian thực; lần gom lại đệm sẽ chờ tới mức đó;
+// - engine nhanh hơn thời gian thực: phát từng mảnh ngay; lỡ hết đệm giữa chừng thì dừng hẳn, gom lại (×1,5, hoặc
+//   `need` = mức SegmentQueue ước lượng đủ để phát nốt) — một lần ngắt rõ ràng thay vì nhiều lần vấp vụn;
+// - engine chậm hơn thời gian thực (`gated`): chỉ phát một câu khi cả câu đã tổng hợp xong. Không thể phát liền khi
+//   sinh chậm hơn đọc, nên chỗ chờ rơi vào ranh giới câu (nghe như ngắt nghỉ) thay vì cắt giữa chữ;
 // - các mảnh nhỏ (stream gốc ~0,1 s) được nối thành một AudioBuffer trước khi xếp lịch để không lộ mối nối.
 class StreamPlayer {
-  constructor({ buffer = 1, onSegment } = {}) {
+  constructor({ buffer = 1, gated = false, onSegment } = {}) {
     this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     this.target = Math.max(0.05, buffer); this.t = 0; this.srcs = []; this.timers = [];
     this.pending = []; this.pendingDur = 0; this.playing = false; this.ended = false;
-    this.underruns = 0; this.waitedMs = 0; this.waitStart = performance.now(); this.onSegment = onSegment;
+    this.underruns = 0; this.pauses = 0; this.waitedMs = 0; this.waitStart = performance.now(); this.onSegment = onSegment;
+    this.gated = false; this.held = new Map(); this.done = new Set(); this.lastSeg = -1; this.gateFrom = 0;
+    if (gated) this.setGated(true);
   }
   get ahead() { return Math.max(0, this.t - this.ctx.currentTime); } // giây audio đã xếp lịch, chưa phát
-  get buffered() { return this.ahead + this.pendingDur; }
+  get buffered() {
+    let held = 0; for (const c of this.held.values()) for (const g of c) held += g.i16.length / g.sr;
+    return this.ahead + this.pendingDur + held;
+  }
+  setGated(v) { // chỉ áp cho các câu chưa nhận mảnh nào (câu đang chảy dở vẫn phát kiểu cũ)
+    if (v && !this.gated) { this.gated = true; this.gateFrom = this.lastSeg + 1; this.nextSeg = this.gateFrom; }
+  }
   push(i16, sr, segment = -1) {
-    this.pending.push({ i16, sr, segment }); this.pendingDur += i16.length / sr;
-    if (this.playing && this.t <= this.ctx.currentTime + 0.02) { // hết đệm giữa chừng
+    if (segment > this.lastSeg) this.lastSeg = segment;
+    if (!this.gated || segment < this.gateFrom) return this._enqueue([{ i16, sr, segment }]);
+    if (!this.held.has(segment)) this.held.set(segment, []);
+    this.held.get(segment).push({ i16, sr, segment });
+    for (let k = this.nextSeg; k < segment; k++) this.done.add(k); // mảnh câu sau tới → các câu trước đã đủ
+    this._release();
+  }
+  segmentDone(i) { this.done.add(i); if (this.gated) this._release(); }
+  _release() {
+    while (this.done.has(this.nextSeg) || (this.ended && this.held.size)) {
+      if (!this.held.has(this.nextSeg) && !this.done.has(this.nextSeg)) { this.nextSeg = Math.min(...this.held.keys()); continue; }
+      const c = this.held.get(this.nextSeg) || []; this.held.delete(this.nextSeg); this.nextSeg++;
+      if (c.length) this._enqueue(c, true);
+    }
+  }
+  _enqueue(items, whole = false) {
+    for (const it of items) { this.pending.push(it); this.pendingDur += it.i16.length / it.sr; }
+    if (this.playing && this.t <= this.ctx.currentTime + 0.02) { // hết đệm
+      if (whole) { this.pauses++; this._flush(0.15); return; }  // phát theo câu: nghỉ ngắn ở ranh giới câu
       this.playing = false; this.underruns++; this.waitStart = performance.now();
       this.target = Math.max(Math.min(this.target * 1.5, 8), Math.min(this.need || 0, 120));
     }
-    if (this.playing) this._flush(); else if (this.pendingDur >= this.target) this._start();
+    if (this.playing) this._flush(); else if (this.pendingDur >= this.target || this.ended) this._start();
   }
-  end() { this.ended = true; if (this.pending.length) { this.playing ? this._flush() : this._start(); } }
+  end() { this.ended = true; this._release(); if (this.pending.length) { this.playing ? this._flush() : this._start(); } }
   _start() {
     if (this.underruns) this.waitedMs += performance.now() - this.waitStart;   // chỉ tính thời gian chờ do vấp
     this.playing = true; this.ctx.resume?.(); this._flush();
   }
-  _flush() {
+  _flush(gap = 0) {
     while (this.pending.length) {
       const sr = this.pending[0].sr, group = [];
       while (this.pending.length && this.pending[0].sr === sr) group.push(this.pending.shift());
       const n = group.reduce((a, g) => a + g.i16.length, 0), f = new Float32Array(n);
-      const t0 = Math.max(this.t, this.ctx.currentTime + 0.05); let o = 0;
+      const t0 = Math.max(this.t, this.ctx.currentTime + 0.05 + gap); let o = 0;
       for (const g of group) {
         if (g.segment >= 0 && this.onSegment) this._at(t0 + o / sr, g.segment);
         for (let i = 0; i < g.i16.length; i++) f[o + i] = g.i16[i] / 32768;
@@ -487,7 +512,7 @@ class StreamPlayer {
     this.pendingDur = 0;
   }
   _at(when, segment) { // báo đoạn `segment` bắt đầu phát (mỗi đoạn chỉ báo lần đầu)
-    if (this.lastSeg !== undefined && segment <= this.lastSeg) return; this.lastSeg = segment;
+    if (this.shownSeg !== undefined && segment <= this.shownSeg) return; this.shownSeg = segment;
     this.timers.push(setTimeout(() => this.onSegment(segment), Math.max(0, (when - this.ctx.currentTime) * 1000)));
   }
   stop() { for (const s of this.srcs) try { s.stop(); } catch {} this.timers.forEach(clearTimeout); this.close(); }
@@ -512,6 +537,10 @@ class SegmentQueue {
   }
   // Đệm cần để phát nốt không vấp: phần audio còn lại A (ước từ số ký tự), tốc độ sinh r (giây audio / giây thực):
   // sinh A mất A/r, phát A mất A → cần đệm sẵn A·(1/r − 1) khi r < 1.
+  rate() { // giây audio sinh ra / giây thực, chỉ tính đoạn không lấy từ cache; null khi chưa đo được
+    let ms = 0, au = 0; for (const s of Object.values(this.stats || {})) if (!s.cached) { ms += s.ms; au += s.audio_s; }
+    return ms && au ? au / (ms / 1000) : null;
+  }
   need() {
     let ms = 0, au = 0, ch = 0, left = 0;
     this.texts.forEach((t, k) => { const s = this.stats[k]; if (s && !s.cached) { ms += s.ms; au += s.audio_s; ch += t.length; } else if (!s) left += t.length; });
@@ -922,24 +951,39 @@ $('#ttsRun').onclick = async () => {
         const r = await api('/v1/audio/speech', { method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ ...body, stream_format: 'sse' }), signal: ttsAbort.signal });
         const segq = new SegmentQueue(box);
-        player = new StreamPlayer({ buffer: Number($('#optBuffer').value) || 0, onSegment: (i) => segq.playing(i) });
+        // engine được khai báo chậm hơn thời gian thực (rtf_cpu ≥ 0,9) → phát theo câu ngay từ đầu; còn lại đo rồi quyết
+        player = new StreamPlayer({ buffer: Number($('#optBuffer').value) || 0, gated: (p.rtf_cpu ?? 0) >= 0.9, onSegment: (i) => segq.playing(i) });
         const pcm = []; let sr = 0, ttfa = null, done = null, got = 0, engine = r.headers.get('x-engine');
+        let tick = null;
+        const live = () => {
+          if (!player) return clearInterval(tick);
+          metrics.textContent = `TTFA ${ttfa.toFixed(0)} ms · đã nhận ${got.toFixed(1)} s audio · đệm ${player.buffered.toFixed(1)}/${player.target.toFixed(1)} s`
+            + (player.gated ? ' · phát theo câu' : '') + (player.underruns ? ` · vấp ${player.underruns} lần` : '')
+            + (player.pauses ? ` · chờ giữa câu ${player.pauses} lần` : '') + (!player.playing ? ' · đang gom đệm…' : player.ahead < 0.05 ? ' · chờ câu kế tiếp…' : '');
+        };
         for await (const ev of sseEvents(r)) {
           if (ev.event === 'speech.audio.delta') {
             const d = ev.data; sr = d.sample_rate; const i16 = b64ToI16(d.audio); pcm.push(i16); player.push(i16, sr, d.segment ?? -1);
-            if (ttfa == null) ttfa = performance.now() - t0;
-            got += i16.length / sr;
-            metrics.textContent = `TTFA ${ttfa.toFixed(0)} ms · đã nhận ${got.toFixed(1)} s audio · đệm ${player.buffered.toFixed(1)}/${player.target.toFixed(1)} s`
-              + (player.underruns ? ` · vấp ${player.underruns} lần` : '') + (player.playing ? '' : ' · đang gom đệm…');
+            if (ttfa == null) { ttfa = performance.now() - t0; tick = setInterval(live, 500); }
+            got += i16.length / sr; live();
           } else if (ev.event === 'speech.segments') segq.plan(ev.data.segments);
-          else if (ev.event === 'speech.segment') { segq.update(ev.data); if (segq.texts) player.need = segq.need(); }
+          else if (ev.event === 'speech.segment') {
+            segq.update(ev.data);
+            if (ev.data.state === 'done') {
+              player.segmentDone(ev.data.index);
+              const r = segq.rate(); if (r != null && r < 1.1) player.setGated(true);
+              if (segq.texts) player.need = segq.need();
+            }
+          }
           else if (ev.event === 'speech.audio.done') done = ev.data.usage;
           else if (ev.event === 'error') throw new Error(ev.data.error?.message || 'lỗi stream');
         }
+        clearInterval(tick);
         const total = performance.now() - t0, dur = pcm.reduce((a, c) => a + c.length, 0) / (sr || 1);
         metrics.textContent = `TTFA ${ttfa?.toFixed(0) ?? '–'} ms · tổng ${(total / 1000).toFixed(2)} s · audio ${dur.toFixed(2)} s · ${fmtKhz(sr)} · RTF ${dur ? (total / 1000 / dur).toFixed(2) : '–'}`
           + (done?.chunks ? ` · ${done.chunks} chunk` : '') + (engine && engine !== p.id ? ` · chạy bằng ${engine} (dự phòng)` : '')
-          + ` · đệm ${player.target.toFixed(1)} s${player.underruns ? `, vấp ${player.underruns} lần (chờ ${(player.waitedMs / 1000).toFixed(1)} s)` : ''}`;
+          + ` · đệm ${player.target.toFixed(1)} s${player.underruns ? `, vấp ${player.underruns} lần (chờ ${(player.waitedMs / 1000).toFixed(1)} s)` : ''}`
+          + (player.gated ? ` · phát theo câu${player.pauses ? `, chờ giữa câu ${player.pauses} lần` : ''}` : '');
         player.end(); player.close(); player = null;
         if (pcm.length) {
           const blob = pcmToWav(pcm, sr);

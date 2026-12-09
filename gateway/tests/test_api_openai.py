@@ -125,8 +125,14 @@ async def test_speech_sse_segment_queue(http):
     assert names.index("speech.segments") < names.index("speech.audio.delta")
     assert plan["total"] == 2 and len(plan["segments"]) == 2
     segs = [d for e, d in ev if e == "speech.segment"]
-    assert [(d["index"], d["state"]) for d in segs] == [(0, "running"), (0, "done"), (1, "running"), (1, "done")]
-    assert segs[1]["audio_s"] > 0 and segs[1]["engine"] == "tts_a" and segs[1]["cached"] is False
+    assert sorted((d["index"], d["state"]) for d in segs) == [(0, "done"), (0, "running"), (1, "done"), (1, "running")]
+    # "done" của một đoạn tới sau chunk cuối của đoạn đó (UI phát theo câu dựa vào thứ tự này)
+    order = [(e, d.get("segment", d.get("index")), d.get("state")) for e, d in ev if e in ("speech.audio.delta", "speech.segment")]
+    for i in (0, 1):
+        last_chunk = max(k for k, x in enumerate(order) if x[0] == "speech.audio.delta" and x[1] == i)
+        assert order.index(("speech.segment", i, "done")) > last_chunk
+    d0 = next(d for d in segs if d["state"] == "done")
+    assert d0["audio_s"] > 0 and d0["engine"] == "tts_a" and d0["cached"] is False
     assert [d["segment"] for e, d in ev if e == "speech.audio.delta"] == [0, 1]
     tts_job = [j for j in services.bus.jobs if j["kind"] == "tts"][-1]
     assert tts_job["segments"] == {"total": 2, "done": 2, "current": 1}
@@ -136,7 +142,8 @@ async def test_tts_stream_on_progress_order(workers):
     evs = []
     chunks = [c async for c in services.tts_stream(TEXT, model="tts_a", on_progress=evs.append)]
     assert [c.index for c in chunks] == [0, 1]
-    assert evs[0]["type"] == "plan" and [e.get("state") for e in evs[1:]] == ["running", "done", "running", "done"]
+    assert evs[0]["type"] == "plan" and sorted((e["index"], e["state"]) for e in evs[1:]) == [
+        (0, "done"), (0, "running"), (1, "done"), (1, "running")]
 
 
 async def test_speech_sse_native_engine(http, workers):
